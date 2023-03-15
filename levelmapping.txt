@@ -273,12 +273,12 @@ Def Proj 5 0.3 2.5 wound 1 "*" 40 160 40 0.4 EFFECT End
           rangedAttack = ("debuff" 250 0 255 0.5 EFFECT, "|" 100 200 200 0.8 EFFECT 0.4 0 LEFT 0.6, 2.0, 5.0, 0.2,
               buff ( name = "Slowness" color = 255 0 255 startEffect = addSpeed 0.5 endEffect = addSpeed 2.0 4),
               0.0, null, 0)
-          ai = all { ranged 5 keepDistance 2 melee }
+          ai = all { ranged 5 keepDistance 4 melee }
       )
       maxHealth = 1
   )
   "dragon" (
-      glyph = "d" 255 0 0 2.2 OBJECT
+      glyph = "d" 255 150 0 2.2 OBJECT
       name = "Dragon"
       box = 1.8
       creature = (

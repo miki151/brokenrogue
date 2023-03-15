@@ -80,12 +80,12 @@ export bool onKeyEvent(GameLevelUI* ui, UIContext context, rectangle*, key_event
   const state = context.state^.get_state<GameLevelUIState>();
   const data = *context.data^.cast_to<GameLevelUIData>();
   const player = data^.game^.getPlayer();
-  if (!player^.attributes.creature)
-    return false;
   if (!!data^.game^.status && event^.key == key_type::ENTER) {
     data^.restartCallback^.invoke();
     return true;
   }
+  if (!player^.attributes.creature)
+    return false;
   const timeDiff = context.timeDiff * ui^.timeFlow / player^.attributes.creature^.speed;
   if (ui^.forwardKey.covers(event))
     discard player^.walk(data^.game, timeDiff, state^.playerDir, null);
