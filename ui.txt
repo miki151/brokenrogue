@@ -25,7 +25,7 @@ Def CreatureWidget() {
         horibar(255 0 0)
       }
     }
-    using "buffs" list vertical {
+    using "buffs" list VERTICAL {
       height 10 {}
       horizontal {
         width 10 {}

@@ -146,6 +146,7 @@ Def pathfindUntilMelee first { stopWhenInMeleeRange pathfind } End
       name = "Zombie"
       box = 0.8
       creature = (
+          corpseId = null
           speed = 1
           meleeAttack = {("^" 230 230 230 0.4 EFFECT, 0.0 -0.05, CENTER, 0.4, 0.3, 0.3, wound 0.4)}
           ai = all { pathfind melee }

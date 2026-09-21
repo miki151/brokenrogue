@@ -338,8 +338,8 @@ export void render(GameLevelUI* ui, UIContext context, rectangle* r) {
     data^.highlightedObjectCallback^.invoke(move(tmp));
   }
   toRender.sort(&[](GlyphRenderElem* p1, GlyphRenderElem* p2) {
-      const layer1 = p1^.glyph.layer.asInt();
-      const layer2 = p2^.glyph.layer.asInt();
+      const layer1 = p1^.glyph.layer.to_int();
+      const layer2 = p2^.glyph.layer.to_int();
       return layer1 < layer2 || layer1 == layer2 && p1^.pos.y < p2^.pos.y;
   });
   for (elem : toRender) {

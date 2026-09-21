@@ -150,6 +150,9 @@ export struct GameObject {
   GameObjectAnimation animation = GameObjectAnimation();
   GameObjectAttributes attributes;
   string? attributesId;
+  int? corpseOf = null;
+  string? corpseOriginalKind = null;
+  double corpseOriginalSize = 1.0;
   MeleeAttackInfo? ongoingAttack = null;
   int? lastAttackIndex = null;
   double rangedAttackTimeout = 0;
@@ -196,4 +199,3 @@ export vec2d? getRebound(GameObject* o1, GameObject* o2) {
     return getRebound(&*o1^.attributes.box, &*o2^.attributes.box, o1^.pos - o2^.pos);
   return null;
 }
-

@@ -153,7 +153,7 @@ export Game(int lineOfSight, vector<pair<vec2, LevelGenerator*>> generator,
     const playerPos = levels[0].objects[0]^.pos;
     levels[0].objects[0] = GameObject(lastId, playerPos, mapping^.get(&"player")^.copy(), "player").box();
   }
-  return Game::Game(move(levels), 0, mapping, lineOfSight, null, lastId);
+  return Game::Game(move(levels), 0, mapping, lineOfSight, null, lastId + 1);
 }
 
 export int? walk(GameObject mutable* c, Game* g, double amount, double angle, double? facingDir) {
@@ -228,6 +228,11 @@ void updateDeadObjects(Game mutable* g, double timeDiff) {
   const player = (*objects)[0].get();
   if (player^.isDead) {
     player^.isDead = false;
+    player^.corpseOf = player^.id;
+    player^.corpseOriginalKind = player^.attributesId;
+    player^.corpseOriginalSize = player^.attributes.glyph^.size;
+    if (player^.ongoingAttack)
+      player^.lastWalkDirection = player^.ongoingAttack^.dir;
     player^.attributes = g^.objectFactory^.get(&"dead_player")^.copy();
     player^.health = null;
     player^.ongoingAttack = null;
@@ -248,6 +253,12 @@ void updateDeadObjects(Game mutable* g, double timeDiff) {
       if (!!object^.attributes.creature && !!object^.attributes.creature^.corpseId) {
         const id = *object^.attributes.creature^.corpseId;
         toAdd.push_back(GameObject(g^.gameObjectIdCounter, object^.pos, g^.objectFactory^.get(&id)^.copy(), id));
+        toAdd.back()^.corpseOf = object^.id;
+        toAdd.back()^.corpseOriginalKind = object^.attributesId;
+        toAdd.back()^.corpseOriginalSize = object^.attributes.glyph^.size;
+        toAdd.back()^.lastWalkDirection =
+            !object^.ongoingAttack ? object^.lastWalkDirection : object^.ongoingAttack^.dir;
+        ++g^.gameObjectIdCounter;
         toAdd.back()^.attributes.glyph^.size = object^.attributes.glyph^.size * 0.8;
       }
       objects^.remove(i);
@@ -350,6 +361,7 @@ export void spawnProjectile(Game mutable *g, int? attackerId, vec2d origin, vec2
       ),
       null
   ).box());
+  ++g^.gameObjectIdCounter;
   g^.getObjects()^.back()^^.projectile = Projectile(dir, move(effect), attackerId);
 }
 
@@ -360,4 +372,3 @@ export GameObject* getPlayer(Game* g) {
 export GameObject mutable* getPlayer(Game mutable* g) {
   return g^.getObjects()^[0].get();
 }
-

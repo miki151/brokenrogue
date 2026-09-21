@@ -44,14 +44,6 @@ Def ResetBlocking(NAME) Reset(NAME, "blocking") End
 Def CanSetBlocking() Not On("blocking") End
 
 {
-#10 10
-#{
-#  Set("floor")
-#  Position(RIGHT_CENTER, 1 1, Set("player_spawn"))
-#  #Position(TOP_CENTER, 1 1, Reset("trap"))
-#  Position(CENTER, 1 1, Set("boss1"))
-#}
-#}
 20 20
 {
   Set("grass", "tutorial1")

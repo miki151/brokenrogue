@@ -99,7 +99,7 @@ int main(string[] args) {
   const flags = read_flags<Flags>(args).orExit();
   sdl_init().orExit();
   init_random();
-  mutable ui = readUIFrom("ui.txt").map_error([](string err) { return "Error reading ui.txt: " + err;}).orExit();
+  mutable ui = readUIFrom("ui.txt").map_error(&[](string err) { return "Error reading ui.txt: " + err;}).orExit();
   const window = sdl_create_window(vec2(1280, 720), "Broken Rogue", "icon.png", false).orExit();
   mutable font = window.loadSDLFont(flags.font ?? "font.ttf", 10, 100).orExit();
   const getCanvas = [&] {
@@ -110,10 +110,10 @@ int main(string[] args) {
   mutable canvas = getCanvas();
   const ui_rectangle = rectangle(vec2(0, 0), window.size());
   const content = read_content(&open_file_r("levelgen.txt").orExit()).orExit();
-  const levelGen = readLevelGenerator(move(content)).map_error([](string err) {
+  const levelGen = readLevelGenerator(move(content)).map_error(&[](string err) {
     return "Error reading levelgen.txt: " + err;
   }).orExit();
-  mutable levelMapping = readLevelMapping(*open_file_r("levelmapping.txt")^.read_content()).map_error([](string err) {
+  mutable levelMapping = readLevelMapping(*open_file_r("levelmapping.txt")^.read_content()).map_error(&[](string err) {
     return "Error reading levelmapping.txt: " + err;
   }).orExit();
   showDialog(&window, &canvas, &ui_rectangle, ui.get(), "Generating levels...");
@@ -137,7 +137,7 @@ int main(string[] args) {
   mutable uiState = UIState();
   const restartCallback = [&] {
     showDialog(&window, &canvas, &ui_rectangle, ui.get(), "Generating levels...");
-    uiData.erase(&game.status^.asString());
+    uiData.erase(&game.status^.to_string());
     game = getNewGame();
     last_update = current_time_milli();
     realTimeEnd = last_update;
