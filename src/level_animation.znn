@@ -7,7 +7,16 @@ export struct BloodAnimation {
 };
 
 export struct HealAnimation {};
-export struct ExplosionAnimation {};
+
+export enum ExplosionType {
+  PROJECTILE,
+  BOULDER
+};
+
+export struct ExplosionAnimation {
+  int projectileId;
+  ExplosionType type;
+};
 
 export union LevelAnimationType {
   BloodAnimation blood;

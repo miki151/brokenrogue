@@ -2,11 +2,13 @@
 export import "ui/vec2.znn";
 import "game_object.znn";
 export import "object_effect.znn";
+export import "level_animation.znn";
 
 export struct Projectile {
   vec2d dir;
   ObjectEffect effect;
   int? attacker;
+  ExplosionType? explosionType = ExplosionType::PROJECTILE;
 };
 
 

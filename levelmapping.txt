@@ -83,7 +83,7 @@ End
       canRemember = true
       entryEffect = filter type "player" offset 4 0 filter type "boulder" all {
         filter type "boulder" remove
-        directed 3.14 projectile 6 0.95 10 wound 1000 BOULDERGLYPH
+        directed 3.14 projectile 6 0.95 10 wound 1000 BOULDERGLYPH BOULDER
       }
   )
   "torch" (
@@ -179,7 +179,7 @@ Def pathfindUntilMelee first { stopWhenInMeleeRange pathfind } End
       name = "Zombie"
       maxLifeTime = 0.25
       deathEffect = all {
-Def Proj 5 0.3 2.5 wound 1 "*" 40 160 40 0.4 EFFECT End
+Def Proj 5 0.3 2.5 wound 1 "*" 40 160 40 0.4 EFFECT PROJECTILE End
         directed 0 projectile Proj
         directed 0.39 projectile Proj
         directed 0.78 projectile Proj
@@ -327,7 +327,7 @@ Def Proj 5 0.3 2.5 wound 1 "*" 40 160 40 0.4 EFFECT End
           ai = all { ranged 1 }
       )
       maxHealth = 4
-      hitEffect = translate 0.8 projectile 5 0.3 2.5 wound 10 "*" 160 160 40 0.4 EFFECT
+      hitEffect = translate 0.8 projectile 5 0.3 2.5 wound 10 "*" 160 160 40 0.4 EFFECT PROJECTILE
   )
   "adventurer" (
       glyph = "g" 255 255 0 1.0 OBJECT
@@ -343,7 +343,7 @@ Def Proj 5 0.3 2.5 wound 1 "*" 40 160 40 0.4 EFFECT End
   "player" (
       glyph = "@" 200 200 200 1.0 OBJECT
       name = "Player"
-      box = 0.9
+      box = 0.5
       creature = (
           speed = 4
           meleeAttack = {(")" 10 155 155 0.7 EFFECT, 0.15 0.0, RIGHT, 1.0, 0.5, 1.2, wound 1.0)}

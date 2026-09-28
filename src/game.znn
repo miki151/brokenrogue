@@ -211,11 +211,11 @@ void updateProjectiles(Game mutable* g, double timeDiff) {
       if (const targetIndex = object^.advance(g, object^.projectile^.dir * timeDiff)) {
         object^.isDead = true;
         const target = (*g^.getObjects())[*targetIndex].get();
-        if (target^.attributes.creature) {
+        if (target^.attributes.creature)
           object^.projectile^.effect.apply(target, g);
-        } else
+        if (!!object^.projectile^.explosionType)
           g^.getLevel()^.animations.push_back(LevelAnimation(
-              LevelAnimationType::explosion(ExplosionAnimation()),
+              LevelAnimationType::explosion(ExplosionAnimation(object^.id, *object^.projectile^.explosionType)),
               prevPos,
               curTime));
       }
@@ -333,7 +333,8 @@ export bool addRangedAttack(Game mutable* game, GameObject mutable* o, mutable d
     if (const pos = o^.getRangedWeaponPosition(null))
       origin = pos^.pos2;
     game^.spawnProjectile(o^.id, origin, from_polar(direction, attack^.velocity),
-        attack^.glyph.randomizeColor(attack^.colorVariance), attack^.size, attack^.effect.copy(), 10000);
+        attack^.glyph.randomizeColor(attack^.colorVariance), attack^.size, attack^.effect.copy(), 10000,
+        ExplosionType::PROJECTILE);
     o^.rangedAttackTimeout = attack^.timeout;
     if (attack^.extraTimeout) {
       ++o^.rangedAttackProjectileCount;
@@ -348,7 +349,7 @@ export bool addRangedAttack(Game mutable* game, GameObject mutable* o, mutable d
 }
 
 export void spawnProjectile(Game mutable *g, int? attackerId, vec2d origin, vec2d dir, Glyph glyph, double size,
-    ObjectEffect effect, double lifeTime) {
+    ObjectEffect effect, double lifeTime, ExplosionType? explosionType) {
   const vdir = dir / dir.length_d();
   g^.getObjects()^.push_back(GameObject(
       g^.gameObjectIdCounter,
@@ -362,7 +363,7 @@ export void spawnProjectile(Game mutable *g, int? attackerId, vec2d origin, vec2
       null
   ).box());
   ++g^.gameObjectIdCounter;
-  g^.getObjects()^.back()^^.projectile = Projectile(dir, move(effect), attackerId);
+  g^.getObjects()^.back()^^.projectile = Projectile(dir, move(effect), attackerId, explosionType);
 }
 
 export GameObject* getPlayer(Game* g) {
