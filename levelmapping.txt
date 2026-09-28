@@ -86,6 +86,11 @@ End
         directed 3.14 projectile 6 0.95 10 wound 1000 BOULDERGLYPH
       }
   )
+  "torch" (
+      glyph = "torch" 200 200 20 0.8 OBJECT
+      name = "Torch"
+      canRemember = true
+  )
   "potion" (
       glyph = "potion" 0 0 255 0.8 OBJECT
       name = "Speed potion"

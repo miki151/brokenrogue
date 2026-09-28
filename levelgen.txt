@@ -43,6 +43,17 @@ Def SetBlocking(NAME) Set(NAME, "blocking") End
 Def ResetBlocking(NAME) Reset(NAME, "blocking") End
 Def CanSetBlocking() Not On("blocking") End
 
+Def TORCHES
+  Filter(
+    And{
+      On("wall")
+      Area(1, 1, On("floor"))
+      Not Area(3, 1, On("torch"))
+    },
+    Set("torch")
+  )
+End
+
 {
 20 20
 {
@@ -62,6 +73,7 @@ Def CanSetBlocking() Not On("blocking") End
           Reset("floor")
           Inside(-3, Filter(On("tree"), Reset("grass")))
       })
+      TORCHES()
   })
   Filter(On("grass"), Filter(Chance(0.1), Reset("tree")))
   Filter(On("grass"), Filter(Chance(0.1), Reset("bush")))
@@ -102,6 +114,7 @@ Def ROOMLEVEL(BOSS, CREATURE1, COUNT1, CREATURE2, COUNT2, CREATURE3, COUNT3, CRE
       (1 1, SetBlocking("statue"), 2, Area(1, 9, CanSetBlocking()), 1)
   )
   Connect(On("floor"), 10, On("wall"), Reset("floor"))
+  TORCHES()
   BOULDERTRAP()
 }
 End
@@ -140,6 +153,7 @@ Def VAULTLEVEL(CREATURE1, COUNT1, CREATURE2, COUNT2, CREATURE3, COUNT3)
       (1 1, SetBlocking("statue"), 2, Area(1, 9, CanSetBlocking()), 1)
   )
   Connect(On("floor"), 10, On("wall"), Reset("floor"))
+  TORCHES()
 }
 End
 
