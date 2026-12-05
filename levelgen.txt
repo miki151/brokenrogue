@@ -43,6 +43,39 @@ Def SetBlocking(NAME) Set(NAME, "blocking") End
 Def ResetBlocking(NAME) Reset(NAME, "blocking") End
 Def CanSetBlocking() Not On("blocking") End
 
+Def LEFTRECESS(KIND, BACK, WALL)
+  Position(LEFT_CENTER, 3 3, {
+    Reset(WALL, "blocking", "stair_wall")
+    Position(CENTER, 1 1, ResetBlocking(BACK))
+    Position(RIGHT_CENTER, 1 1, ResetBlocking(KIND))
+  })
+End
+
+Def RIGHTRECESS(KIND, BACK, WALL)
+  Position(RIGHT_CENTER, 3 3, {
+    Reset(WALL, "blocking", "stair_wall")
+    Position(CENTER, 1 1, ResetBlocking(BACK))
+    Position(LEFT_CENTER, 1 1, ResetBlocking(KIND))
+  })
+End
+
+Def ARRIVAL
+  Reset("floor")
+  LEFTRECESS("stairs_up", "stairs_up_back", "wall")
+  Inside(LEFT, 3, Position(LEFT_CENTER, 1 1, SetBlocking("player_spawn")))
+End
+
+Def EXIT
+  RIGHTRECESS("stairs", "stairs_back", "wall")
+  Inside(RIGHT, 3, Position(RIGHT_CENTER, 1 1, Set("blocking")))
+End
+
+Def CONNECTROOMS
+  Connect(On("floor"),
+    (10, And{On("wall") Not On("stair_wall") Not On("pendulum_wall")}, Reset("floor")),
+    (null, Or{On("stair_wall") On("pendulum_wall")}, None))
+End
+
 Def TORCHES
   Filter(
     And{
@@ -55,20 +88,21 @@ Def TORCHES
 End
 
 {
+
 20 20
 {
   Set("grass", "tutorial1")
   Position(CENTER, 8 5, {
-      Margin(1, Reset("wall"), {
+      Margin(1, Reset("brick_wall"), {
           Reset("floor")
           Inside(1, {
-              Position(LEFT_CENTER, 1 1, ResetBlocking("stairs"))
               Position(RIGHT_CENTER, 1 1, {
                   SetBlocking("dummy")
                   Inside(-1, Set("tutorial2"))
               })
           })
       })
+      LEFTRECESS("stairs", "stairs_back", "brick_wall")
       Position(RIGHT_CENTER, 1 1, {
           Reset("floor")
           Inside(-3, Filter(On("tree"), Reset("grass")))
@@ -86,7 +120,19 @@ End
 }
 
 Def BOULDERTRAP
-  Place(5 1, {Position(LEFT_CENTER, 1 1, Set("trap")) Position(RIGHT_CENTER, 1 1, SetBlocking("boulder"))}, 1, CanSetBlocking(), 1)
+  Place(5 1, {Position(LEFT_CENTER, 1 1, SetBlocking("trap")) Position(RIGHT_CENTER, 1 1, SetBlocking("boulder"))}, 1, CanSetBlocking(), 1)
+End
+
+Def PENDULUMROOM
+  Place(7 7, {
+    Margin(1, ResetBlocking("wall"), Reset("floor", "room"))
+    Position(CENTER, 5 1, Set("blocking"))
+    Position(CENTER, 1 1, Set("pendulum"))
+    Position(RIGHT_CENTER, 1 1, Set("pendulum_wall"))
+  }, 1, And{
+    Not On("border") Not On("stair_wall") Not On("stairs")
+    Or{On("wall") Not On("blocking")}
+  }, 1)
 End
 
 Def ROOMLEVEL(BOSS, CREATURE1, COUNT1, CREATURE2, COUNT2, CREATURE3, COUNT3, CREATURE4, COUNT4, CREATURE5, COUNT5)
@@ -96,13 +142,15 @@ Def ROOMLEVEL(BOSS, CREATURE1, COUNT1, CREATURE2, COUNT2, CREATURE3, COUNT3, CRE
   CellularAutomaton(Reset("floor"), 0.45)
   Margins(1, {}, Place(4 4, Reset("floor", "room"), {3 5}, On("wall"), 2))
   Inside(1, {
-    Position(LEFT_CENTER, 4 4, { Reset("floor") Position(CENTER, 1 1, SetBlocking("player_spawn"))})
+    Position(LEFT_CENTER, 5 4, { ARRIVAL() })
     Position(RIGHT_CENTER, 5 5, {
         Reset("floor")
-        Position(CENTER, 1 1, ResetBlocking("stairs"))
+        EXIT()
         Place(1 1, SetBlocking(BOSS), 1, CanSetBlocking(), 1)
     })
   })
+  Inside(1, PENDULUMROOM())
+  BOULDERTRAP()
   Place(
       (1 1, SetBlocking(CREATURE1), COUNT1, CanSetBlocking(), 1),
       (1 1, SetBlocking(CREATURE2), COUNT2, CanSetBlocking(), 1),
@@ -113,9 +161,8 @@ Def ROOMLEVEL(BOSS, CREATURE1, COUNT1, CREATURE2, COUNT2, CREATURE3, COUNT3, CRE
       (1 1, SetBlocking("nymph"), 1, CanSetBlocking(), 1),
       (1 1, SetBlocking("statue"), 2, Area(1, 9, CanSetBlocking()), 1)
   )
-  Connect(On("floor"), 10, On("wall"), Reset("floor"))
+  CONNECTROOMS()
   TORCHES()
-  BOULDERTRAP()
 }
 End
 Def ROOMLEVEL(BOSS, CREATURE1, COUNT1, CREATURE2, COUNT2, CREATURE3, COUNT3, CREATURE4, COUNT4)
@@ -139,10 +186,10 @@ Def VAULTLEVEL(CREATURE1, COUNT1, CREATURE2, COUNT2, CREATURE3, COUNT3)
   CellularAutomaton(Reset("floor"), 0.45)
   Margins(1, {}, Place(4 4, Reset("floor", "room"), {3 5}, On("wall"), 2))
   Inside(1, {
-      Position(LEFT_CENTER, 4 4, { Reset("floor") Position(CENTER, 1 1, SetBlocking("player_spawn"))})
+      Position(LEFT_CENTER, 5 4, { ARRIVAL() })
       Position(RIGHT_CENTER, 8 8, {
           Reset("floor")
-          Position(RIGHT_CENTER, 1 1, ResetBlocking("stairs"))
+          EXIT()
           Place(1 1, SetBlocking(CREATURE1), COUNT1, CanSetBlocking(), 1)
           Place(1 1, SetBlocking(CREATURE2), COUNT2, CanSetBlocking(), 1)
           Place(1 1, SetBlocking(CREATURE3), COUNT3, CanSetBlocking(), 1)
@@ -152,7 +199,7 @@ Def VAULTLEVEL(CREATURE1, COUNT1, CREATURE2, COUNT2, CREATURE3, COUNT3)
       (1 1, SetBlocking("nymph"), 1, CanSetBlocking(), 1),
       (1 1, SetBlocking("statue"), 2, Area(1, 9, CanSetBlocking()), 1)
   )
-  Connect(On("floor"), 10, On("wall"), Reset("floor"))
+  CONNECTROOMS()
   TORCHES()
 }
 End
@@ -161,7 +208,7 @@ Def MAYBE1IN5(GEN1, GEN2)
   Choose(GEN1, GEN1, GEN1, GEN1, GEN2)
 End
 
-20 15 ROOMLEVEL("nothing", "rat", 2, "kobold", 1)
+25 20 ROOMLEVEL("nothing", "rat", 2, "kobold", 1)
 25 15 ROOMLEVEL("zombie", "rat", 2, "bee", 2, "wizard", 1, "kobold", 1, "goblin", 1)
 25 15 MAYBE1IN5(
   ROOMLEVEL("adventurer", "rat", 2, "bee", 2, "wizard", 1, "kobold", 1, "berserker", 1),
@@ -176,8 +223,8 @@ End
   Position(CENTER, 20 20, {
     CellularAutomaton(Reset("floor"), 0.75)
     CellularAutomaton(Reset("lava"), 0.45)
-    Position(TOP_CENTER, 3 3, {Reset("floor") Position(CENTER, 1 1, Set("player_spawn"))})
-    Connect(On("floor"), 10, On("lava"), Reset("floor"))
+    Position(TOP_CENTER, 5 3, { ARRIVAL() })
+    Connect(On("floor"), (10, On("lava"), Reset("floor")), (null, On("stair_wall"), None))
     Place(
        (1 1, SetBlocking("salamander"), 5, CanSetBlocking(), 1)
     )

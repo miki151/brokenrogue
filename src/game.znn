@@ -167,7 +167,7 @@ int? advance(GameObject mutable* c, Game* g, vec2d dir) {
     c^.animation.lastMovement = current_time_milli();
   mutable int? ret = null;
   for (it : *g^.getObjects())
-    if ((!c^.projectile || c^.projectile^.attacker != it^^.id) && it^.get() != c && !it^^.projectile)
+    if ((!c^.projectile || c^.projectile^.attacker != it^^.id) && it^.get() != c && !it^^.projectile && !it^^.pendulum)
       if (const v = getRebound(c, it^.get())) {
         c^.pos -= *v;
         ret = it.index;
@@ -218,6 +218,50 @@ void updateProjectiles(Game mutable* g, double timeDiff) {
               LevelAnimationType::explosion(ExplosionAnimation(object^.id, *object^.projectile^.explosionType)),
               prevPos,
               curTime));
+      }
+    }
+  }
+}
+
+export double pendulumOffset(double age, double duration, double amplitude) {
+  const u = min(1.0, age / duration);
+  const envelope = (1 - u) * (1 - u);
+  return amplitude * envelope * cos(25.132741228718345 * (1.5 * u - 0.5 * u * u));
+}
+
+void updatePendulums(Game mutable* g, double timeDiff) {
+  for (it : *g^.getObjects()) {
+    const object = it^.get();
+    if (!!object^.pendulum && object^.pendulum^.age < object^.pendulum^.duration) {
+      const p = &*object^.pendulum;
+      if (!p^.activated) {
+        const player = g^.getPlayer();
+        if (!player^.attributes.box)
+          continue;
+        const relative = player^.pos - p^.anchor;
+        const along = relative.x * p^.axis.x + relative.y * p^.axis.y;
+        const closest = p^.anchor + p^.axis * max(-p^.amplitude, min(p^.amplitude, along));
+        const radius = (object^.attributes.box^.size + player^.attributes.box^.size) / 2;
+        if ((player^.pos - closest).length_d() >= radius)
+          continue;
+        p^.activated = true;
+        continue;
+      }
+      const steps = max(1, ceil(timeDiff / 0.01).as_int());
+      for (step : range(0, steps)) {
+        p^.age = min(p^.duration, p^.age + timeDiff / steps);
+        object^.pos = p^.anchor + p^.axis * pendulumOffset(p^.age, p^.duration, p^.amplitude);
+        mutable contacts = hash_set<int>();
+        if (p^.age < p^.duration)
+          for (targetIt : *g^.getObjects()) {
+            const target = targetIt^.get();
+            if (!!target^.attributes.creature && !target^.isDead && !!getRebound(object, target)) {
+              contacts.insert(target^.id);
+              if (!p^.contacts.contains(&target^.id))
+                p^.effect^.apply(target, g);
+            }
+          }
+        p^.contacts = move(contacts);
       }
     }
   }
@@ -309,6 +353,7 @@ export void advance(Game mutable* g, double timeDiff) {
   g^.updateAIMoves(timeDiff);
   g^.updateOngoingAttacks(timeDiff);
   g^.updateProjectiles(timeDiff);
+  g^.updatePendulums(timeDiff);
   g^.updateBuffs(timeDiff);
   g^.updateEntryEffects();
   g^.updateDeadObjects(timeDiff);

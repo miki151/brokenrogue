@@ -144,6 +144,18 @@ export struct BuffInfo {
   double remainingTime;
 };
 
+// A persistent trap, independent of straight-line, single-impact projectiles.
+export struct Pendulum {
+  vec2d anchor;
+  vec2d axis;
+  double amplitude;
+  double duration;
+  double age = 0;
+  bool activated = false;
+  box<ObjectEffect> effect;
+  hash_set<int> contacts = hash_set<int>();
+};
+
 export struct GameObject {
   int id;
   vec2d pos;
@@ -159,6 +171,7 @@ export struct GameObject {
   int rangedAttackProjectileCount = 0;
   FOVInfo? fovInfo = null;
   Projectile? projectile = null;
+  Pendulum? pendulum = null;
   double? health;
   bool remember = false;
   double lastWalkDirection = 0;
@@ -173,7 +186,7 @@ export GameObject(int id, vec2d pos, GameObjectAttributes attr, string? attribut
   mutable rangedTimeout = 0.0;
   if (!!attr.creature && !!attr.creature^.rangedAttack)
     rangedTimeout = attr.creature^.rangedAttack^.timeout / 2;
-  return GameObject::GameObject(
+  mutable object = GameObject::GameObject(
       .id = id,
       .pos = pos,
       .attributes = move(attr),
@@ -181,6 +194,15 @@ export GameObject(int id, vec2d pos, GameObjectAttributes attr, string? attribut
       .rangedAttackTimeout = rangedTimeout,
       .health = health
   );
+  if (object.attributes.pendulum) {
+    const settings = &*object.attributes.pendulum;
+    const axis = from_polar(settings^.direction, 1.0);
+    object.pendulum = Pendulum(.anchor = pos, .axis = axis,
+        .amplitude = settings^.amplitude, .duration = settings^.duration,
+        .effect = settings^.effect^.copy().box());
+    object.pos += axis * settings^.amplitude;
+  }
+  return move(object);
 }
 
 export bool addMeleeAttack(GameObject mutable* o, double direction, int index) {

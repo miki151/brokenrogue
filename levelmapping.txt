@@ -7,6 +7,13 @@
       blocksVision = true
       canRemember = true
   )
+  "brick_wall" (
+      glyph = "#" 80 81 57 1.0 FLOOR
+      name = "Wall"
+      box = 1.0
+      blocksVision = true
+      canRemember = true
+  )
   "tree" (
       glyph = "tree" 0 69 42 1.0 OBJECT
       name = "Tree"
@@ -61,6 +68,7 @@
       name = "Bridge"
       canRemember = true
   )
+Def BOULDERDAMAGE() wound 1000 End
 Def BOULDERGLYPH()
   "boulder" 100 100 100 1.5 OBJECT
 End
@@ -83,8 +91,15 @@ End
       canRemember = true
       entryEffect = filter type "player" offset 4 0 filter type "boulder" all {
         filter type "boulder" remove
-        directed 3.14 projectile 6 0.95 10 wound 1000 BOULDERGLYPH BOULDER
+        directed 3.14 projectile 6 0.95 10 BOULDERDAMAGE BOULDERGLYPH BOULDER
       }
+  )
+  "pendulum" (
+      glyph = "*" 125 135 145 1.5 OBJECT
+      name = "Spiked pendulum"
+      box = 0.95
+      canRemember = true
+      pendulum = 2.075 14 0 BOULDERDAMAGE
   )
   "torch" (
       glyph = "torch" 200 200 20 0.8 OBJECT
@@ -111,7 +126,24 @@ End
       name = "Stairs"
       canRemember = true
       isStairs = true
-      message = "Click the right mouse button to descend to the next level."
+      message = "Stairs leading down to the next level."
+  )
+  "stairs_back" (
+      glyph = ">" 202 155 107 1.0 FLOOR
+      name = "Stairs"
+      canRemember = true
+  )
+  "stairs_up_back" (
+      glyph = "<" 202 155 107 1.0 FLOOR
+      name = "Stairs up"
+      box = 1.0
+      canRemember = true
+  )
+  "stairs_up" (
+      glyph = "<" 202 155 107 1.0 FLOOR
+      name = "Stairs up"
+      box = 1.0
+      canRemember = true
   )
   "tutorial1" (
       name = "Tutorial message"

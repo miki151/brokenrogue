@@ -24,11 +24,21 @@ export vec2d? getRebound(BoundingBox* b, BoundingBox* other, vec2d p) {
 
 export BoundingBox implicit_copy(BoundingBox*) = default;
 
+export struct PendulumAttributes {
+  double amplitude;
+  double duration;
+  double direction;
+  box<ObjectEffect> effect;
+};
+
+export PendulumAttributes copy(PendulumAttributes*) = default;
+
 export struct GameObjectAttributes {
   Glyph? glyph = null;
   string name;
   BoundingBox? box = null;
   Creature? creature = null;
+  PendulumAttributes? pendulum = null;
   bool blocksVision = false;
   double? maxHealth = null;
   bool canRemember = false;
