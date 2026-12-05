@@ -27,7 +27,8 @@ bool makeMove(AIAvoidMelee*, Game mutable* game, GameObject mutable* object, dou
   const obj = game^.getPlayer();
   if (canReachMelee(obj, object, null) && !!obj^.ongoingAttack) {
     const dir = (object^.pos - obj^.pos).get_angle();
-    discard object^.walk(game, timeDiff, dir, -dir);
+    const facing = (obj^.pos - object^.pos).get_angle();
+    discard object^.walk(game, timeDiff, dir, facing);
     return true;
   }
   return false;
@@ -112,8 +113,10 @@ AIKeepDistance copy(AIKeepDistance*) = default;
 
 bool makeMove(AIKeepDistance* ai, Game mutable* game, GameObject mutable* object, double timeDiff) {
   const obj = game^.getPlayer();
+  const dir = (object^.pos - obj^.pos).get_angle();
+  const facing = (obj^.pos - object^.pos).get_angle();
   return game^.canSee(object, obj^.pos.as_int()) && (obj^.pos - object^.pos).length_d() < ai^.dist
-      && !!object^.walk(game, timeDiff, (object^.pos - obj^.pos).get_angle(), null);
+      && !!object^.walk(game, timeDiff, dir, facing);
 }
 
 export struct AICircle {};
