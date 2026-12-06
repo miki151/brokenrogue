@@ -89,10 +89,10 @@ End
 
 {
 
-20 20
+26 26
 {
   Set("grass", "tutorial1")
-  Position(CENTER, 8 5, {
+  Position(CENTER, 8 8, {
       Margin(1, Reset("brick_wall"), {
           Reset("floor")
           Inside(1, {
@@ -112,11 +112,16 @@ End
   Filter(On("grass"), Filter(Chance(0.1), Reset("tree")))
   Filter(On("grass"), Filter(Chance(0.1), Reset("bush")))
   Filter(On("grass"), Filter(Chance(0.3), Reset("dirt")))
+  Position(CENTER, 8 8, Position(RIGHT_CENTER, 1 1,
+    Inside(-3, Filter(On("tree"), Reset("grass")))))
   Inside(3,
   Position(RIGHT_CENTER, 1 1, {
     Reset("grass", "tutorial1", "player_spawn")
     Inside(-3, Filter(On("tree"), Reset("grass")))
   }))
+  Border(1, ResetBlocking("wall"))
+  Inside(1, Border(1, Filter(Chance(0.65), ResetBlocking("wall"))))
+  Inside(2, Border(1, Filter(Chance(0.2), ResetBlocking("wall"))))
 }
 
 Def BOULDERTRAP

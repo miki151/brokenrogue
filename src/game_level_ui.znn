@@ -12,6 +12,7 @@ import "std/time.znn";
 import "std/enum.znn";
 export import "glyph.znn";
 import "game_object.znn";
+import "inspection_target.znn";
 
 export enum MovementScheme {
   KEYBOARD,
@@ -284,23 +285,24 @@ export void render(GameLevelUI* ui, UIContext context, rectangle* r) {
   mutable toRender = vector<GlyphRenderElem>();
   const curTime = current_time_milli();
   mutable highlightedObject = player;
-  mutable bestAngle = 100000.0;
+  const inspecting = !!state^.targetAngle || ui^.movementScheme == MovementScheme::KEYBOARD;
+  const facing = state^.targetAngle ?? state^.playerDir;
+  mutable selection = InspectionTarget(player^.pos, facing, InspectionFallback::ORIGINAL_2D);
   for (it : *data^.game^.getObjects()) {
     const obj = it^.get();
     const canSee = ui^.seeWholeMap || data^.game^.canSee(player, obj^.pos.as_int());
     if ((canSee || obj^.remember) && !!obj^.attributes.glyph) {
-      if (!!state^.targetAngle || ui^.movementScheme == MovementScheme::KEYBOARD) {
-        if (obj != player && obj^.attributes.glyph^.layer == GlyphLayer::OBJECT) {
-          const angle = getAngleDifferenceAbs((obj^.pos - player^.pos).get_angle(),
-              state^.targetAngle ?? state^.playerDir);
-          if (angle < bestAngle) {
-            bestAngle = angle;
-            highlightedObject = obj;
-          }
-        }
-      }
       const projected = ui^.projectOnScreen(player, obj^.pos, state^.playerDir);
       const coord = origin + projected;
+      const reachable = obj != player && !!obj^.attributes.creature && (
+          !!state^.targetAngle && player^.canReachMelee(obj, *state^.targetAngle) ||
+          ui^.movementScheme == MovementScheme::KEYBOARD && player^.canReachMelee(obj, state^.playerDir));
+      // Remembered/offscreen glyphs are not visibly highlighted. Keep their
+      // original fallback eligibility without giving them reach priority.
+      if (inspecting && obj != player && selection.considerInspectionTarget(obj^.id, obj^.pos,
+          reachable && canSee && to_draw.contains(&coord),
+          obj^.attributes.glyph^.layer == GlyphLayer::OBJECT))
+        highlightedObject = obj;
       if (to_draw.contains(&coord)) {
         const jumpState = ((curTime % ui^.jumpDuration + ui^.jumpDuration) % ui^.jumpDuration).as_double()
             / ui^.jumpDuration;
@@ -312,9 +314,7 @@ export void render(GameLevelUI* ui, UIContext context, rectangle* r) {
         if (obj^.projectile)
           projectileDir = -obj^.projectile^.dir.get_angle();
         mutable glyph = obj^.attributes.glyph^.copy();
-        if (obj != player && !!obj^.attributes.creature && (
-            !!state^.targetAngle && player^.canReachMelee(obj, *state^.targetAngle) ||
-            ui^.movementScheme == MovementScheme::KEYBOARD && player^.canReachMelee(obj, state^.playerDir)))
+        if (reachable)
           glyph.col = color(255, 255, 255);
         toRender.push_back(GlyphRenderElem(move(glyph), coord - vec2(0, offset),
             (!!obj^.attributes.box && !!obj^.attributes.creature ?

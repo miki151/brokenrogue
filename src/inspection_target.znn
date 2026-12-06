@@ -1,0 +1,57 @@
+export import "ui/vec2.znn";
+import "std/math.znn";
+
+export enum InspectionFallback { ORIGINAL_2D, GODOT_3D };
+
+// Renderers own visibility and glyph eligibility. Ranking lives here so the
+// information panel can use precisely the same reach flag as the white tint.
+export struct InspectionTarget {
+  vec2d playerPosition;
+  double facing;
+  InspectionFallback fallback;
+  int id = -1;
+  bool highlighted = false;
+  double angle = 100000.0;
+  double distance = 1000000000000000000000000000000.0;
+};
+
+export InspectionTarget(vec2d playerPosition, double facing, InspectionFallback fallback) {
+  return InspectionTarget::InspectionTarget(
+      .playerPosition = playerPosition, .facing = facing, .fallback = fallback);
+}
+
+// Return true when the caller should retain this candidate's object/info.
+export bool considerInspectionTarget(InspectionTarget mutable* selection, int id,
+    vec2d position, bool highlighted, bool fallbackEligible) {
+  if (!highlighted && (!fallbackEligible || selection^.highlighted))
+    return false;
+  const offset = position - selection^.playerPosition;
+  const distance = offset.length_d();
+  // Keep the original 2D fallback's angle calculation and iteration-order ties.
+  const pi = !highlighted && selection^.fallback == InspectionFallback::ORIGINAL_2D
+      ? 3.1415 : atan2(0.0, -1.0);
+  mutable angle = abs(offset.get_angle() - selection^.facing);
+  while (angle > 2 * pi)
+    angle -= 2 * pi;
+  if (angle > pi)
+    angle = 2 * pi - angle;
+  mutable better = false;
+  if (highlighted) {
+    better = !selection^.highlighted || angle < selection^.angle
+        || angle == selection^.angle && (distance < selection^.distance
+            || distance == selection^.distance && id < selection^.id);
+  } else if (selection^.fallback == InspectionFallback::ORIGINAL_2D) {
+    better = angle < selection^.angle;
+  } else {
+    const bestAngle = selection^.id < 0 ? 0.35 : selection^.angle;
+    better = distance > 0.01 && (angle < bestAngle - 0.00001
+        || abs(angle - bestAngle) < 0.00001 && distance < selection^.distance);
+  }
+  if (better) {
+    selection^.id = id;
+    selection^.highlighted = highlighted;
+    selection^.angle = angle;
+    selection^.distance = distance;
+  }
+  return better;
+}
