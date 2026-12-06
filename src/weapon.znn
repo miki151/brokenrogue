@@ -1,0 +1,20 @@
+export import "melee_attack.znn";
+import "pretty_input.znn";
+
+// Hand values are also the first two attack-source indices.
+export enum WeaponHand { RIGHT, LEFT };
+
+export struct WeaponDefinition {
+  string visual;
+  MeleeAttack attack;
+};
+export WeaponDefinition copy(WeaponDefinition*) = default;
+export bool round_brackets(pretty_dummy_struct<WeaponDefinition>) { return true; }
+
+export struct EquippedWeapon {
+  string definitionId;
+  string name;
+  WeaponDefinition definition;
+  MeleeWeaponOrigin? currentOrigin = null;
+};
+export EquippedWeapon copy(EquippedWeapon*) = default;
