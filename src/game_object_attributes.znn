@@ -1,5 +1,6 @@
 
 export import "creature.znn";
+export import "weapon.znn";
 export import "glyph.znn";
 export import "object_effect.znn";
 
@@ -38,6 +39,7 @@ export struct GameObjectAttributes {
   string name;
   BoundingBox? box = null;
   Creature? creature = null;
+  WeaponDefinition? weapon = null;
   PendulumAttributes? pendulum = null;
   bool blocksVision = false;
   double? maxHealth = null;

@@ -19,6 +19,9 @@ export struct MeleeWeaponPosition {
   double dir;
   Glyph* glyph;
   vec2d glyphOffset;
+  int source = -1;
+  string weaponId = "";
+  string visual = "";
 };
 
 double transformWeaponState(double state, MeleeWeaponOrigin origin){
@@ -67,7 +70,7 @@ MeleeWeaponPosition getWeaponPosition(GameObject* object, MeleeWeaponOrigin orig
   return MeleeWeaponPosition(
       object^.pos + offsetV + from_polar(dir, reach * (1 - 2 * abs(state - 0.5))),
       object^.pos + offsetV + from_polar(dir, (reach * (1 - 2 * abs(state - 0.5)) + length)),
-      -dir, glyph, glyphOffset
+      -dir, glyph, glyphOffset, -1, "", ""
   );
 }
 
@@ -80,47 +83,106 @@ export MeleeWeaponPosition? getRangedWeaponPosition(GameObject* object, double? 
       attack^.length, &attack^.glyph, attack^.glyphOffset);
 }
 
+// Source indices 0/1 are hands; 2+ are innate attacks. Empty slots stay empty.
+export EquippedWeapon*? getEquippedWeapon(GameObject* object, int source) {
+  if (source == 0 && !!object^.rightWeapon) return &*object^.rightWeapon;
+  if (source == 1 && !!object^.leftWeapon) return &*object^.leftWeapon;
+  return null;
+}
+export EquippedWeapon mutable*? getEquippedWeapon(GameObject mutable* object, int source) {
+  if (source == 0 && !!object^.rightWeapon) return &*object^.rightWeapon;
+  if (source == 1 && !!object^.leftWeapon) return &*object^.leftWeapon;
+  return null;
+}
+export int getMeleeAttackCount(GameObject* object) {
+  return 2 + (!!object^.attributes.creature ? object^.attributes.creature^.meleeAttack.size() : 0);
+}
+export MeleeAttack*? getMeleeAttack(GameObject* object, int source) {
+  if (!object^.attributes.creature || source < 0) return null;
+  if (const weapon = object^.getEquippedWeapon(source)) return &weapon^^.definition.attack;
+  if (source >= 2 && source < object^.getMeleeAttackCount())
+    return &object^.attributes.creature^.meleeAttack[source - 2];
+  return null;
+}
+export MeleeWeaponOrigin getMeleeOrigin(GameObject* object, int source) {
+  const attack = *object^.getMeleeAttack(source);
+  if (const weapon = object^.getEquippedWeapon(source)) {
+    if (weapon^^.currentOrigin) return *weapon^^.currentOrigin;
+    switch (attack^.origin) {
+      case (LEFT, RIGHT) { return source == 0 ? MeleeWeaponOrigin::RIGHT : MeleeWeaponOrigin::LEFT; }
+      case (LEFT_SWING, RIGHT_SWING) { return source == 0 ? MeleeWeaponOrigin::RIGHT_SWING : MeleeWeaponOrigin::LEFT_SWING; }
+      default { return attack^.origin; }
+    }
+  }
+  return object^.currentOrigin ?? attack^.origin;
+}
+export MeleeWeaponPosition getActiveMeleePosition(GameObject* object) {
+  const swing = &*object^.ongoingAttack;
+  const attack = &swing^.attack;
+  const state = 1 - max(0.0, swing^.remainingTime) / swing^.duration;
+  return getWeaponPosition(object, swing^.origin, swing^.dir, state, attack^.reach,
+      attack^.length, &attack^.glyph, attack^.glyphOffset);
+}
 export vector<MeleeWeaponPosition> getMeleeWeaponPosition(GameObject* object, double? forceDir) {
   mutable ret = vector<MeleeWeaponPosition>();
-  if (!object^.attributes.creature)
-    return move(ret);
-  for (attack : object^.attributes.creature^.meleeAttack) {
-    const state = (!object^.ongoingAttack || object^.lastAttackIndex != attack.index) ? 0
-      : 1 - object^.ongoingAttack^.remainingTime
-          / (object^.ongoingAttack^.attack.duration / object^.attributes.creature^.speed);
-    mutable dir = (forceDir ?? (!object^.ongoingAttack ? object^.lastWalkDirection : object^.ongoingAttack^.dir));
-    ret.push_back(getWeaponPosition(object, object^.currentOrigin ?? attack^.origin, dir, state, attack^.reach,
-      attack^.length, &attack^.glyph, attack^.glyphOffset));
+  if (!object^.attributes.creature) return move(ret);
+  for (source : range(0, object^.getMeleeAttackCount())) {
+    if (const attack = object^.getMeleeAttack(source)) {
+      const active = !!object^.ongoingAttack && object^.ongoingAttack^.source == source;
+      mutable pos = active ? object^.getActiveMeleePosition() : getWeaponPosition(object,
+          object^.getMeleeOrigin(source), forceDir ?? (!!object^.ongoingAttack ? object^.ongoingAttack^.dir : object^.lastWalkDirection),
+          0.0, attack^^.reach, attack^^.length, &attack^^.glyph, attack^^.glyphOffset);
+      pos.source = source;
+      if (const weapon = object^.getEquippedWeapon(source)) {
+        pos.weaponId = weapon^^.definitionId;
+        pos.visual = weapon^^.definition.visual;
+      }
+      ret.push_back(move(pos));
+    }
   }
   return move(ret);
 }
-
-export void updateWeaponOrigin(GameObject mutable* object, int index) {
-  const current = object^.currentOrigin ?? object^.attributes.creature^.meleeAttack[index].origin;
-  switch (current) {
-    case (LEFT_SWING) { object^.currentOrigin = MeleeWeaponOrigin::RIGHT_SWING; }
-    case (RIGHT_SWING) { object^.currentOrigin = MeleeWeaponOrigin::LEFT_SWING; }
+export void updateWeaponOrigin(GameObject mutable* object, int source) {
+  if (!object^.getMeleeAttack(source)) return;
+  const origin = !!object^.ongoingAttack ? object^.ongoingAttack^.origin : object^.getMeleeOrigin(source);
+  mutable MeleeWeaponOrigin? next = null;
+  switch (origin) {
+    case (LEFT_SWING) { next = MeleeWeaponOrigin::RIGHT_SWING; }
+    case (RIGHT_SWING) { next = MeleeWeaponOrigin::LEFT_SWING; }
     default {}
   }
+  if (const weapon = object^.getEquippedWeapon(source)) weapon^^.currentOrigin = next;
+  else object^.currentOrigin = next;
 }
-
 export vector<MeleeWeaponPosition> getAllWeaponPositions(GameObject* object, double? forceDir) {
   mutable ret = object^.getMeleeWeaponPosition(forceDir);
-  if (const r = object^.getRangedWeaponPosition(forceDir))
-    ret.push_back(*move(r));
+  if (const r = object^.getRangedWeaponPosition(forceDir)) ret.push_back(*move(r));
   return move(ret);
 }
-
-export vec2d calculateMeleeAttackPosition(GameObject* object, int index, double dir, double state) {
-  const attack = &object^.attributes.creature^.meleeAttack[index];
-  return getWeaponPosition(object, attack^.origin, dir, state, attack^.reach, attack^.length,
-      &attack^.glyph, attack^.glyphOffset).pos2;
+export vec2d calculateMeleeAttackPosition(GameObject* object, int source, double dir, double state) {
+  if (!!object^.ongoingAttack && object^.ongoingAttack^.source == source) {
+    const swing = &*object^.ongoingAttack;
+    return getWeaponPosition(object, swing^.origin, dir, state, swing^.attack.reach, swing^.attack.length,
+        &swing^.attack.glyph, swing^.attack.glyphOffset).pos2;
+  }
+  if (const attack = object^.getMeleeAttack(source))
+    return getWeaponPosition(object, object^.getMeleeOrigin(source), dir, state, attack^^.reach, attack^^.length,
+        &attack^^.glyph, attack^^.glyphOffset).pos2;
+  return object^.pos;
 }
-
 export vec2d calculateMeleeAttackPosition(GameObject* object, double dir, double state) {
-  if (!object^.attributes.creature || object^.attributes.creature^.meleeAttack.empty())
-    return object^.pos;
-  return object^.calculateMeleeAttackPosition(0, dir, state);
+  if (object^.ongoingAttack)
+    return object^.calculateMeleeAttackPosition(object^.ongoingAttack^.source, dir, state);
+  for (source : range(0, object^.getMeleeAttackCount()))
+    if (object^.getMeleeAttack(source)) return object^.calculateMeleeAttackPosition(source, dir, state);
+  return object^.pos;
+}
+export bool canReachMeleeAtFacing(GameObject* object, GameObject* target, double dir) {
+  for (source : range(0, object^.getMeleeAttackCount()))
+    if (!!object^.getMeleeAttack(source) && (!object^.ongoingAttack || object^.ongoingAttack^.source == source))
+      for (t = 0.0; t <= 1.0; t += 0.03)
+        if (target^.isPenetrated(object^.calculateMeleeAttackPosition(source, dir, t))) return true;
+  return false;
 }
 
 export bool isPenetrated(GameObject* object, vec2d pos) {
@@ -129,6 +191,9 @@ export bool isPenetrated(GameObject* object, vec2d pos) {
 
 export struct MeleeAttackInfo {
   MeleeAttack attack;
+  int source;
+  MeleeWeaponOrigin origin;
+  double duration;
   double remainingTime;
   double dir;
   hash_set<int> woundedObjects;
@@ -165,6 +230,12 @@ export struct GameObject {
   int? corpseOf = null;
   string? corpseOriginalKind = null;
   double corpseOriginalSize = 1.0;
+  EquippedWeapon? rightWeapon = null;
+  EquippedWeapon? leftWeapon = null;
+  // Provenance lets frontends attach death animation to the real dropped item.
+  int? droppedBy = null;
+  int droppedHand = -1;
+  MeleeWeaponOrigin? groundWeaponOrigin = null;
   MeleeAttackInfo? ongoingAttack = null;
   int? lastAttackIndex = null;
   double rangedAttackTimeout = 0;
@@ -205,12 +276,14 @@ export GameObject(int id, vec2d pos, GameObjectAttributes attr, string? attribut
   return move(object);
 }
 
-export bool addMeleeAttack(GameObject mutable* o, double direction, int index) {
-  if (!o^.ongoingAttack && !!o^.attributes.creature && index < o^.attributes.creature^.meleeAttack.size()) {
-    const attack = &o^.attributes.creature^.meleeAttack[index];
-    const duration = attack^.duration / o^.attributes.creature^.speed;
-    o^.ongoingAttack = MeleeAttackInfo(attack^.copy(), duration, direction, hash_set<int>());
-    o^.lastAttackIndex = index;
+export bool addMeleeAttack(GameObject mutable* o, double direction, int source) {
+  if (!!o^.ongoingAttack || o^.isDead || !o^.attributes.creature) return false;
+  if (const attack = o^.getMeleeAttack(source)) {
+    const duration = attack^^.duration / o^.attributes.creature^.speed;
+    if (duration <= 0.0) return false;
+    o^.ongoingAttack = MeleeAttackInfo(attack^^.copy(), source, o^.getMeleeOrigin(source), duration,
+        duration, direction, hash_set<int>());
+    o^.lastAttackIndex = source;
     return true;
   }
   return false;

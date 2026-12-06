@@ -189,8 +189,12 @@ int main(string[] args) {
             else
               printf(res.get_error() + "\n");
             if (const res2 = readLevelMapping(*open_file_r("levelmapping.txt")^.read_content())) {
-              levelMapping = *move(res2);
-              game.reloadObjectAttributes(&levelMapping);
+              if (const res = game.validateEquipmentReload(&*res2); !res)
+                printf(res.get_error() + "\n");
+              else {
+                levelMapping = *move(res2);
+                game.reloadObjectAttributes(&levelMapping);
+              }
             } else
               printf(res2.get_error());
           } else

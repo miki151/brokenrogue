@@ -2,6 +2,7 @@
 export import "std/vector.znn";
 export import "ui/vec2.znn";
 import "std/math.znn";
+import "std/random.znn";
 export import "ui/color.znn";
 import "creature.znn";
 import "projectile.znn";
@@ -102,6 +103,150 @@ export bool canSee(Game* game, GameObject mutable* obj, vec2 position) {
   return obj^.fovInfo^.data.bounds().contains(&vpos) && obj^.fovInfo^.data[vpos] == 1;
 }
 
+export EquippedWeapon makeEquippedWeapon(hash_map<string, GameObjectAttributes>* mapping, string id) {
+  const attr = mapping^.get(&id);
+  return EquippedWeapon(id, attr^.name, attr^.weapon^.copy(), null);
+}
+
+export void initializeEquipment(GameObject mutable* object, hash_map<string, GameObjectAttributes>* mapping) {
+  if (!object^.attributes.creature) return;
+  const creature = &*object^.attributes.creature;
+  if (!creature^.startingRightWeapon.empty()) {
+    const count = creature^.startingRightWeapon.size();
+    const index = count == 1 ? 0 : get_random(count);
+    object^.rightWeapon = makeEquippedWeapon(mapping, creature^.startingRightWeapon[index]);
+  }
+  if (const id = creature^.startingLeftWeapon) object^.leftWeapon = makeEquippedWeapon(mapping, *id);
+}
+
+export void!string validateEquipmentMapping(hash_map<string, GameObjectAttributes>* mapping) {
+  for (entry : *mapping) {
+    const attr = entry.value();
+    if (attr^.weapon) {
+      const weapon = &*attr^.weapon;
+      if (!attr^.glyph || !!attr^.box || !!attr^.creature || !!attr^.entryEffect || !!attr^.deathEffect ||
+          !!attr^.maxLifeTime || attr^.blocksVision || attr^.isStairs || !!attr^.pendulum)
+        return "Weapon {entry.key()^} must be a nonblocking item with a glyph";
+      if (weapon^.attack.duration <= 0.0 || weapon^.attack.length <= 0.0 || weapon^.attack.reach < 0.0)
+        return "Invalid attack dimensions or duration for {entry.key()^}";
+      if (weapon^.visual != "sword" && weapon^.visual != "spear" && weapon^.visual != "axe")
+        return "Unknown weapon visual for {entry.key()^}";
+    }
+    if (attr^.creature) {
+      const creature = &*attr^.creature;
+      for (id : creature^.startingRightWeapon) {
+        const definition = mapping^.get_maybe(&*id);
+        if (!definition || !definition^^.weapon) return "Missing weapon definition: {*id}";
+      }
+      if (const id = creature^.startingLeftWeapon) {
+        const definition = mapping^.get_maybe(&*id);
+        if (!definition || !definition^^.weapon) return "Missing weapon definition: {*id}";
+      }
+    }
+  }
+}
+
+export void!string validateEquipmentReload(Game* game, hash_map<string, GameObjectAttributes>* mapping) {
+  if (const error = validateEquipmentMapping(mapping)) return error;
+  for (level : game^.levels)
+    for (object : level^.objects) {
+      if (!!object^^.attributesId && !mapping^.get_maybe(&*object^^.attributesId))
+        return "Missing object definition: {*object^^.attributesId}";
+      for (source : range(0, 2))
+        if (const weapon = object^^.getEquippedWeapon(source)) {
+          const attr = mapping^.get_maybe(&weapon^^.definitionId);
+          if (!attr || !attr^^.weapon) return "Missing equipped weapon: {weapon^^.definitionId}";
+        }
+      if (!!object^^.attributes.weapon && !!object^^.attributesId) {
+        const attr = mapping^.get_maybe(&*object^^.attributesId);
+        if (!attr || !attr^^.weapon) return "Missing dropped weapon: {*object^^.attributesId}";
+      }
+    }
+}
+
+// Visibility alone is insufficient: do not reach through non-opaque obstacles.
+bool canPickUpWeapon(Game* game, GameObject mutable* player, GameObject* item) {
+  if (!item^.attributes.weapon || !item^.attributesId || item^.isDead ||
+      (item^.pos - player^.pos).length_d() > 1.0 || !game^.canSee(player, item^.pos.as_int())) return false;
+  for (obj : *game^.getObjects())
+    if (obj^.get() != player && obj^.get() != item && !!obj^^.attributes.box && !obj^^.projectile && !obj^^.pendulum) {
+      const delta = item^.pos - player^.pos;
+      const lengthSquared = delta.x * delta.x + delta.y * delta.y;
+      const offset = obj^^.pos - player^.pos;
+      const t = lengthSquared > 0.0 ? max(0.0, min(1.0, (offset.x * delta.x + offset.y * delta.y) / lengthSquared)) : 0.0;
+      if (obj^^.isPenetrated(player^.pos + delta * t)) return false;
+    }
+  return true;
+}
+
+export int? getPickupTarget(Game mutable* game) {
+  if (game^.status) return null;
+  const player = game^.getPlayer();
+  if (!player^.attributes.creature) return null;
+  mutable int? id = null;
+  mutable distance = 2.0;
+  for (obj : *game^.getObjects())
+    if (canPickUpWeapon(game, player, obj^.get())) {
+      const d = (obj^^.pos - player^.pos).length_d();
+      if (d < distance || d == distance && (!id || obj^^.id < *id)) {
+        distance = d;
+        id = obj^^.id;
+      }
+    }
+  return id;
+}
+
+export bool equipWeapon(Game mutable* game, int itemId, int hand) {
+  if (!!game^.status || hand < 0 || hand > 1) return false;
+  const player = game^.getPlayer();
+  if (!player^.attributes.creature || !!player^.ongoingAttack || player^.isDead) return false;
+  for (obj : *game^.getObjects())
+    if (obj^^.id == itemId) {
+      if (!canPickUpWeapon(game, player, obj^.get())) return false;
+      mutable equipped = makeEquippedWeapon(game^.objectFactory, *obj^^.attributesId);
+      equipped.currentOrigin = obj^^.groundWeaponOrigin;
+      // A fresh pickup is mirrored to its hand. Preserve an axe's phase when re-equipped.
+      const slot = hand == 0 ? &player^.rightWeapon : &player^.leftWeapon;
+      if (*slot) {
+        mutable dropped = GameObject(game^.gameObjectIdCounter, player^.pos,
+            game^.objectFactory^.get(&slot^^.definitionId)^.copy(), slot^^.definitionId);
+        dropped.groundWeaponOrigin = slot^^.currentOrigin;
+        ++game^.gameObjectIdCounter;
+        // Replace the ground box in place, avoiding vector invalidation.
+        *obj = move(dropped).box();
+      } else game^.getObjects()^.remove(obj.index);
+      *slot = move(equipped);
+      player^.lastAttackIndex = null;
+      return true;
+    }
+  return false;
+}
+
+export string getEquipmentMessage(Game mutable* game) {
+  const player = game^.getPlayer();
+  const right = !!player^.rightWeapon ? player^.rightWeapon^.name : "Empty";
+  mutable message = "Weapon: {right}";
+  if (const id = game^.getPickupTarget())
+    for (obj : *game^.getObjects())
+      if (obj^^.id == *id) message += "\n{obj^^.attributes.name}: [E] equip";
+  return message;
+}
+
+void appendWeaponDrops(Game mutable* game, GameObject mutable* object, vector<GameObject> mutable* toAdd) {
+  for (hand : range(0, 2))
+    if (const weapon = object^.getEquippedWeapon(hand)) {
+      mutable dropped = GameObject(game^.gameObjectIdCounter, object^.pos,
+          game^.objectFactory^.get(&weapon^^.definitionId)^.copy(), weapon^^.definitionId);
+      ++game^.gameObjectIdCounter;
+      dropped.droppedBy = object^.id;
+      dropped.droppedHand = hand;
+      dropped.groundWeaponOrigin = weapon^^.currentOrigin;
+      toAdd^.push_back(move(dropped));
+    }
+  object^.rightWeapon = null;
+  object^.leftWeapon = null;
+}
+
 vector<box<GameObject>> generateObjects(int levelNum, int initialId, vec2 levelSize, LevelGenerator* generator,
     hash_map<string, GameObjectAttributes>* mapping) {
   mutable ret = vector<box<GameObject>>();
@@ -120,6 +265,7 @@ vector<box<GameObject>> generateObjects(int levelNum, int initialId, vec2 levelS
           playerIndex = ret.size();
         }
         ret.push_back(GameObject(initialId + ret.size(), v^.as_double(), attr^^.copy(), *token).box());
+        ret.back()^^.initializeEquipment(mapping);
       }
   assert(playerIndex > -1, "Player spawn position wasn't generated");
   if (playerIndex > 0)
@@ -131,13 +277,25 @@ export void reloadObjectAttributes(Game mutable* game, hash_map<string, GameObje
   game^.objectFactory = mapping;
   for (it : *game^.getObjects()) {
     const obj = it^.get();
-    if (obj^.attributesId)
-      obj^.attributes = mapping^.get(&*obj^.attributesId)^.copy();
+    if (obj^.attributesId) obj^.attributes = mapping^.get(&*obj^.attributesId)^.copy();
   }
+  // Refresh copies everywhere, including pre-generated levels; never reinitialize equipment.
+  for (level : game^.levels)
+    for (obj : level^.objects) {
+      if (!!obj^^.attributes.weapon && !!obj^^.attributesId)
+        obj^^.attributes = mapping^.get(&*obj^^.attributesId)^.copy();
+      for (source : range(0, 2))
+        if (const weapon = obj^^.getEquippedWeapon(source)) {
+          const attr = mapping^.get(&weapon^^.definitionId);
+          weapon^^.name = attr^.name;
+          weapon^^.definition = attr^.weapon^.copy();
+        }
+    }
 }
 
 export void addObject(Game mutable* game, vec2d pos, string id) {
-  const obj = GameObject(game^.gameObjectIdCounter, pos, game^.objectFactory^.get_maybe(&id)^^.copy(), id);
+  mutable obj = GameObject(game^.gameObjectIdCounter, pos, game^.objectFactory^.get_maybe(&id)^^.copy(), id);
+  obj.initializeEquipment(game^.objectFactory);
   ++game^.gameObjectIdCounter;
   game^.getObjects()^.push_back(box(move(obj)));
 }
@@ -152,6 +310,7 @@ export Game(int lineOfSight, vector<pair<vec2, LevelGenerator*>> generator,
     levels.push_back(Level("Level 1", move(objects), vector<LevelAnimation>()));
     const playerPos = levels[0].objects[0]^.pos;
     levels[0].objects[0] = GameObject(lastId, playerPos, mapping^.get(&"player")^.copy(), "player").box();
+    levels[0].objects[0]^.initializeEquipment(mapping);
   }
   return Game::Game(move(levels), 0, mapping, lineOfSight, null, lastId + 1);
 }
@@ -186,7 +345,7 @@ void updateOngoingAttacks(Game mutable* g, double timeDiff) {
         if (!object^.ongoingAttack^.woundedObjects.contains(&it2^^.id)) {
           const object2 = it2^.get();
           if (object2 != object && !!object2^.attributes.creature &&
-              object2^.isPenetrated(object^.getMeleeWeaponPosition(null)[*object^.lastAttackIndex].pos2)) {
+              object2^.isPenetrated(object^.getActiveMeleePosition().pos2)) {
             object^.ongoingAttack^.woundedObjects.insert(object2^.id);
             object^.ongoingAttack^.attack.effect.apply(object2, g);
             if (!!object2^.attributes.hitEffect)
@@ -270,7 +429,9 @@ void updatePendulums(Game mutable* g, double timeDiff) {
 void updateDeadObjects(Game mutable* g, double timeDiff) {
   const objects = g^.getObjects();
   const player = (*objects)[0].get();
+  mutable toAdd = vector<GameObject>();
   if (player^.isDead) {
+    g^.appendWeaponDrops(player, &toAdd);
     player^.isDead = false;
     player^.corpseOf = player^.id;
     player^.corpseOriginalKind = player^.attributesId;
@@ -281,15 +442,16 @@ void updateDeadObjects(Game mutable* g, double timeDiff) {
     player^.health = null;
     player^.ongoingAttack = null;
     g^.status = GameStatus::GAME_LOST;
+    while (!toAdd.empty()) objects^.push_back(toAdd.pop_back().box());
     return;
   }
-  mutable toAdd = vector<GameObject>();
   for (i = objects^.size() - 1; i >= 0; --i) {
     const object = (*objects)[i].get();
     object^.lifeTime += timeDiff;
     if (!!object^.attributes.maxLifeTime && object^.lifeTime >= *object^.attributes.maxLifeTime)
       object^.isDead = true;
     if (object^.isDead) {
+      g^.appendWeaponDrops(object, &toAdd);
       if (object^.attributes.deathEffect)
         object^.attributes.deathEffect^.apply(object^.pos, g);
       if (object^.attributes.isEndGameBoss)

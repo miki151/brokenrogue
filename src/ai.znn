@@ -8,6 +8,7 @@ export import "std/box.znn";
 
 bool canReachMelee(GameObject* obj, GameObject* target, int? attackIndex) {
   const dir = (target^.pos - obj^.pos).get_angle();
+  if (!attackIndex) return obj^.canReachMeleeAtFacing(target, dir);
   // Test some intermediate points in case we can reach beyond the target.
   for (i = 0.0; i <= 1.0; i += 0.03) {
     const pos = !!attackIndex
@@ -40,11 +41,11 @@ AIMelee copy(AIMelee*) = default;
 
 bool makeMove(AIMelee*, Game mutable* game, GameObject mutable* object, double) {
   if (!object^.ongoingAttack)
-    for (attack : object^.attributes.creature^.meleeAttack)
-      if (object^.lastAttackIndex != attack.index || object^.attributes.creature^.meleeAttack.size() == 1) {
+    for (source : range(0, object^.getMeleeAttackCount()))
+      if (!!object^.getMeleeAttack(source) && (object^.lastAttackIndex != source || object^.getMeleeWeaponPosition(null).size() == 1)) {
         const obj = game^.getPlayer();
-        if (canReachMelee(object, obj, attack.index) &&
-            object^.addMeleeAttack((obj^.pos - object^.pos).get_angle(), attack.index))
+        if (canReachMelee(object, obj, source) &&
+            object^.addMeleeAttack((obj^.pos - object^.pos).get_angle(), source))
           return true;
       }
   return false;

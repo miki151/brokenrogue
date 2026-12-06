@@ -3,6 +3,7 @@ export import "level_generator.znn";
 import "pretty_input.znn";
 import "std/io.znn";
 import "game_object_attributes.znn";
+import "game.znn";
 import "ui/vec2.znn";
 export import "buff.znn";
 
@@ -126,5 +127,7 @@ bool round_brackets(pretty_dummy_struct<Buff>) {
 
 export hash_map<string, GameObjectAttributes>!string readLevelMapping(string content) {
   mutable stream = try create_input_stream(content);
-  return stream.read_data<hash_map<string, GameObjectAttributes>>();
+  const mapping = try stream.read_data<hash_map<string, GameObjectAttributes>>();
+  try validateEquipmentMapping(&mapping);
+  return move(mapping);
 }
