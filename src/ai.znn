@@ -76,7 +76,7 @@ export struct AIRanged { int maxDist; };
 AIRanged copy(AIRanged*) = default;
 
 bool makeMove(AIRanged* ai, Game mutable* game, GameObject mutable* object, double) {
-  if (!object^.attributes.creature^.rangedAttack)
+  if (!object^.getRangedAttack())
     return false;
   const obj = game^.getPlayer();
   const canSee = game^.canSee(object, obj^.pos.as_int());

@@ -213,7 +213,10 @@ Def MAYBE1IN5(GEN1, GEN2)
   Choose(GEN1, GEN1, GEN1, GEN1, GEN2)
 End
 
-25 20 ROOMLEVEL("nothing", "rat", 2, "kobold", 1)
+25 20 {
+  ROOMLEVEL("nothing", "rat", 2, "kobold", 1)
+  Place(1 1, Set("arcane_staff"), 1, And{On("floor") CanSetBlocking()}, 1)
+}
 25 15 ROOMLEVEL("zombie", "rat", 2, "bee", 2, "wizard", 1, "kobold", 1, "goblin", 1)
 25 15 MAYBE1IN5(
   ROOMLEVEL("adventurer", "rat", 2, "bee", 2, "wizard", 1, "kobold", 1, "berserker", 1),

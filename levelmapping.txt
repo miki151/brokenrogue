@@ -1,22 +1,38 @@
 
 {
+  "bow" ( name = "Bow" glyph = "bow" 200 200 200 0.5 ITEM canRemember = true
+      weapon = (visual = "bow" rangedAttack = ("arrow" 250 100 100 0.5 EFFECT, "bow" 200 200 200 0.5 EFFECT 0 0 CENTER 0, 2.0, 10.0, 0.2,
+              wound 2.5, 0.0, null, 0))
+  )
+  "healing_wand" ( name = "Healing wand" glyph = "|" 200 100 200 0.8 ITEM canRemember = true
+      weapon = (visual = "healing_wand" rangedAttack = ("heart" 250 20 20 0.5 EFFECT, "|" 100 200 200 0.8 EFFECT 0.4 0 LEFT 0.6, 5.0, 2.0, 0.2,
+              heal 30.0, 0.0, null, 0))
+  )
+  "slowing_staff" ( name = "Slowing staff" glyph = "|" 200 100 200 0.8 ITEM canRemember = true
+      weapon = (visual = "slowing_staff" rangedAttack = ("debuff" 250 0 255 0.5 EFFECT, "|" 100 200 200 0.8 EFFECT 0.4 0 LEFT 0.6, 2.0, 5.0, 0.2,
+              buff ( name = "Slowness" color = 255 0 255 startEffect = addSpeed 0.5 endEffect = addSpeed 2.0 4),
+              0.0, null, 0))
+  )
+  "arcane_staff" ( name = "Arcane staff" glyph = "|" 60 220 255 0.8 ITEM canRemember = true
+      weapon = (visual = "arcane_staff" rangedAttack = ("*" 60 220 255 0.5 EFFECT, "|" 60 220 255 0.8 EFFECT 0.4 0 LEFT 0.6, 2.0, 5.0, 0.2, wound 2.5, 0.0, null, 0))
+  )
   "goblin_sword" (
       name = "Goblin sword"
       glyph = ")" 255 100 100 0.7 ITEM
       canRemember = true
-      weapon = (visual = "sword" attack = (")" 255 100 100 0.7 EFFECT, 0.15 0, RIGHT, 1.0, 0.5, 1.2, wound 1.5))
+      weapon = (visual = "sword" attack = (")" 255 100 100 0.7 EFFECT, 0.15 0, RIGHT, 0.6, 0.5, 1.2, wound 1.5))
   )
   "fencer_sword" (
       name = "Fencer's sword"
       glyph = "(" 255 100 100 0.7 ITEM
       canRemember = true
-      weapon = (visual = "sword" attack = ("(" 255 100 100 0.7 EFFECT, 0.15 0.0, LEFT, 1.0, 0.5, 1.8, wound 0.8))
+      weapon = (visual = "sword" attack = ("(" 255 100 100 0.7 EFFECT, 0.15 0.0, LEFT, 0.6, 0.5, 1.8, wound 0.8))
   )
   "spear" (
       name = "Spear"
       glyph = "pike" 255 100 100 1.2 ITEM
       canRemember = true
-      weapon = (visual = "spear" attack = ("pike" 255 100 100 1.2 EFFECT, 0.5 0.0, LEFT, 1.0, 1.1, 3.0, wound 4.8))
+      weapon = (visual = "spear" attack = ("pike" 255 100 100 1.2 EFFECT, 0.5 0.0, LEFT, 0.6, 1.1, 3.0, wound 4.8))
   )
   "battle_axe" (
       name = "Battle axe"
@@ -28,13 +44,13 @@
       name = "Chief's sword"
       glyph = "(" 255 100 100 0.7 ITEM
       canRemember = true
-      weapon = (visual = "sword" attack = ("(" 255 100 100 0.7 EFFECT, 0.15 0.0, LEFT, 1.0, 0.5, 1.2, wound 1.0))
+      weapon = (visual = "sword" attack = ("(" 255 100 100 0.7 EFFECT, 0.15 0.0, LEFT, 0.6, 0.5, 1.2, wound 1.0))
   )
   "player_sword" (
       name = "Sword"
       glyph = ")" 10 155 155 0.7 ITEM
       canRemember = true
-      weapon = (visual = "sword" attack = (")" 10 155 155 0.7 EFFECT, 0.15 0.0, RIGHT, 1.0, 0.5, 1.2, wound 1.0))
+      weapon = (visual = "sword" attack = (")" 10 155 155 0.7 EFFECT, 0.15 0.0, RIGHT, 0.6, 0.5, 1.2, wound 1.0))
   )
 
   "wall" (
@@ -318,8 +334,7 @@ Def Proj 5 0.3 2.5 wound 1 "*" 40 160 40 0.4 EFFECT PROJECTILE End
       box = 0.8
       creature = (
           speed = 1
-          rangedAttack = ("arrow" 250 100 100 0.5 EFFECT, "bow" 200 200 200 0.5 EFFECT 0 0 CENTER 0, 2.0, 10.0, 0.2,
-              wound 2.5, 0.0, null, 0)
+          startingRightWeapon = { "bow" }
           ai = all { ranged 5 }
       )
       maxHealth = 1
@@ -330,8 +345,7 @@ Def Proj 5 0.3 2.5 wound 1 "*" 40 160 40 0.4 EFFECT PROJECTILE End
       box = 0.8
       creature = (
           speed = 1
-          rangedAttack = ("heart" 250 20 20 0.5 EFFECT, "|" 100 200 200 0.8 EFFECT 0.4 0 LEFT 0.6, 5.0, 2.0, 0.2,
-              heal 30.0, 0.0, null, 0)
+          startingLeftWeapon = "healing_wand"
           ai = all { ranged 5 }
       )
       maxHealth = 1
@@ -343,9 +357,7 @@ Def Proj 5 0.3 2.5 wound 1 "*" 40 160 40 0.4 EFFECT PROJECTILE End
       creature = (
           speed = 3
           startingRightWeapon = { "goblin_sword" }
-          rangedAttack = ("debuff" 250 0 255 0.5 EFFECT, "|" 100 200 200 0.8 EFFECT 0.4 0 LEFT 0.6, 2.0, 5.0, 0.2,
-              buff ( name = "Slowness" color = 255 0 255 startEffect = addSpeed 0.5 endEffect = addSpeed 2.0 4),
-              0.0, null, 0)
+          startingLeftWeapon = "slowing_staff"
           ai = all { ranged 5 keepDistance 4 melee }
       )
       maxHealth = 1

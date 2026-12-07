@@ -75,12 +75,18 @@ MeleeWeaponPosition getWeaponPosition(GameObject* object, MeleeWeaponOrigin orig
 }
 
 export MeleeWeaponPosition? getRangedWeaponPosition(GameObject* object, double? forceDir) {
-  if (!object^.attributes.creature || !object^.attributes.creature^.rangedAttack ||
-      !object^.attributes.creature^.rangedAttack^.weaponGlyph)
-    return null;
-  const attack = &*object^.attributes.creature^.rangedAttack^.weaponGlyph;
-  return getWeaponPosition(object, attack^.origin, forceDir ?? object^.lastWalkDirection, 0, 0.0,
+  const ranged = object^.getRangedAttack();
+  if (!ranged || !ranged^^.weaponGlyph) return null;
+  const attack = &*ranged^^.weaponGlyph;
+  mutable pose = getWeaponPosition(object, attack^.origin, forceDir ?? object^.lastWalkDirection, 0, 0.0,
       attack^.length, &attack^.glyph, attack^.glyphOffset);
+  const source = object^.getRangedSource();
+  if (const weapon = object^.getEquippedWeapon(source)) {
+    pose.source = source;
+    pose.weaponId = weapon^^.definitionId;
+    pose.visual = weapon^^.definition.visual;
+  }
+  return move(pose);
 }
 
 // Source indices 0/1 are hands; 2+ are innate attacks. Empty slots stay empty.
@@ -94,12 +100,29 @@ export EquippedWeapon mutable*? getEquippedWeapon(GameObject mutable* object, in
   if (source == 1 && !!object^.leftWeapon) return &*object^.leftWeapon;
   return null;
 }
+// Equipped attacks take precedence; innate breath/spells remain available.
+export int getRangedSource(GameObject* object) {
+  for (source : range(0, 2))
+    if (const weapon = object^.getEquippedWeapon(source))
+      if (weapon^^.definition.rangedAttack) return source;
+  return -1;
+}
+export RangedAttack*? getRangedAttack(GameObject* object) {
+  if (!object^.attributes.creature) return null;
+  if (const weapon = object^.getEquippedWeapon(object^.getRangedSource()))
+    return &*weapon^^.definition.rangedAttack;
+  if (object^.attributes.creature^.rangedAttack) return &*object^.attributes.creature^.rangedAttack;
+  return null;
+}
 export int getMeleeAttackCount(GameObject* object) {
   return 2 + (!!object^.attributes.creature ? object^.attributes.creature^.meleeAttack.size() : 0);
 }
 export MeleeAttack*? getMeleeAttack(GameObject* object, int source) {
   if (!object^.attributes.creature || source < 0) return null;
-  if (const weapon = object^.getEquippedWeapon(source)) return &weapon^^.definition.attack;
+  if (const weapon = object^.getEquippedWeapon(source)) {
+    if (weapon^^.definition.attack) return &*weapon^^.definition.attack;
+    return null;
+  }
   if (source >= 2 && source < object^.getMeleeAttackCount())
     return &object^.attributes.creature^.meleeAttack[source - 2];
   return null;

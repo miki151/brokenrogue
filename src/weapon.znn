@@ -1,4 +1,5 @@
 export import "melee_attack.znn";
+export import "ranged_attack.znn";
 import "pretty_input.znn";
 
 // Hand values are also the first two attack-source indices.
@@ -6,7 +7,8 @@ export enum WeaponHand { RIGHT, LEFT };
 
 export struct WeaponDefinition {
   string visual;
-  MeleeAttack attack;
+  MeleeAttack? attack = null;
+  RangedAttack? rangedAttack = null;
 };
 export WeaponDefinition copy(WeaponDefinition*) = default;
 export bool round_brackets(pretty_dummy_struct<WeaponDefinition>) { return true; }

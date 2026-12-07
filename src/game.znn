@@ -117,6 +117,8 @@ export void initializeEquipment(GameObject mutable* object, hash_map<string, Gam
     object^.rightWeapon = makeEquippedWeapon(mapping, creature^.startingRightWeapon[index]);
   }
   if (const id = creature^.startingLeftWeapon) object^.leftWeapon = makeEquippedWeapon(mapping, *id);
+  if (const ranged = object^.getRangedAttack()) object^.rangedAttackTimeout = ranged^^.timeout / 2;
+
 }
 
 export void!string validateEquipmentMapping(hash_map<string, GameObjectAttributes>* mapping) {
@@ -127,10 +129,22 @@ export void!string validateEquipmentMapping(hash_map<string, GameObjectAttribute
       if (!attr^.glyph || !!attr^.box || !!attr^.creature || !!attr^.entryEffect || !!attr^.deathEffect ||
           !!attr^.maxLifeTime || attr^.blocksVision || attr^.isStairs || !!attr^.pendulum)
         return "Weapon {entry.key()^} must be a nonblocking item with a glyph";
-      if (weapon^.attack.duration <= 0.0 || weapon^.attack.length <= 0.0 || weapon^.attack.reach < 0.0)
-        return "Invalid attack dimensions or duration for {entry.key()^}";
-      if (weapon^.visual != "sword" && weapon^.visual != "spear" && weapon^.visual != "axe")
-        return "Unknown weapon visual for {entry.key()^}";
+      if (!!weapon^.attack == !!weapon^.rangedAttack)
+        return "Weapon {entry.key()^} must have exactly one attack";
+      if (weapon^.attack) {
+        const attack = &*weapon^.attack;
+        if (!(attack^.duration > 0.0) || !(attack^.length > 0.0) || !(attack^.reach >= 0.0))
+          return "Invalid attack dimensions or duration for {entry.key()^}";
+      }
+      if (weapon^.rangedAttack) {
+        const attack = &*weapon^.rangedAttack;
+        if (!(attack^.timeout > 0.0) || !(attack^.velocity > 0.0) || !(attack^.size > 0.0) ||
+            !(attack^.inaccuracy >= 0.0) || !attack^.weaponGlyph)
+          return "Invalid ranged attack for {entry.key()^}";
+        if (!(attack^.weaponGlyph^.length >= 0.0)) return "Invalid ranged weapon length";
+        if (attack^.extraTimeout)
+          if (attack^.extraTimeout^.count <= 0 || !(attack^.extraTimeout^.timeout > 0.0)) return "Invalid ranged burst timeout";
+      }
     }
     if (attr^.creature) {
       const creature = &*attr^.creature;
@@ -147,7 +161,7 @@ export void!string validateEquipmentMapping(hash_map<string, GameObjectAttribute
 }
 
 export void!string validateEquipmentReload(Game* game, hash_map<string, GameObjectAttributes>* mapping) {
-  if (const error = validateEquipmentMapping(mapping)) return error;
+  try validateEquipmentMapping(mapping);
   for (level : game^.levels)
     for (object : level^.objects) {
       if (!!object^^.attributesId && !mapping^.get_maybe(&*object^^.attributesId))
@@ -199,7 +213,8 @@ export int? getPickupTarget(Game mutable* game) {
 export bool equipWeapon(Game mutable* game, int itemId, int hand) {
   if (!!game^.status || hand < 0 || hand > 1) return false;
   const player = game^.getPlayer();
-  if (!player^.attributes.creature || !!player^.ongoingAttack || player^.isDead) return false;
+  if (!player^.attributes.creature || !!player^.ongoingAttack ||
+      player^.rangedAttackTimeout > 0.0 || player^.isDead) return false;
   for (obj : *game^.getObjects())
     if (obj^^.id == itemId) {
       if (!canPickUpWeapon(game, player, obj^.get())) return false;
@@ -217,6 +232,8 @@ export bool equipWeapon(Game mutable* game, int itemId, int hand) {
       } else game^.getObjects()^.remove(obj.index);
       *slot = move(equipped);
       player^.lastAttackIndex = null;
+      player^.rangedAttackTimeout = 0.0;
+      player^.rangedAttackProjectileCount = 0;
       return true;
     }
   return false;
@@ -338,7 +355,7 @@ void updateOngoingAttacks(Game mutable* g, double timeDiff) {
   for (it : *g^.getObjects()) {
     const object = it^.get();
     if (object^.rangedAttackTimeout > 0.0)
-      object^.rangedAttackTimeout -= timeDiff;
+      object^.rangedAttackTimeout = max(0.0, object^.rangedAttackTimeout - timeDiff);
     if (object^.ongoingAttack) {
       object^.ongoingAttack^.remainingTime -= timeDiff;
       for (it2 : *g^.getObjects())
@@ -532,12 +549,24 @@ export void addBuff(Game mutable* game, GameObject mutable* object, Buff buff) {
   object^.buffs.push_back(BuffInfo(move(buff), duration));
 }
 
+export bool attackPlayer(Game mutable* game, double direction, int hand) {
+  if (!!game^.status || hand != 0) return false;
+  const player = game^.getPlayer();
+  if (player^.isDead || !!player^.ongoingAttack) return false;
+  const weapon = player^.getEquippedWeapon(hand);
+  if (!weapon) return false;
+  if (weapon^^.definition.attack) return player^.addMeleeAttack(direction, hand);
+  player^.lastWalkDirection = direction;
+  return game^.addRangedAttack(player, direction);
+}
+
 export bool addRangedAttack(Game mutable* game, GameObject mutable* o, mutable double direction) {
-  if (o^.rangedAttackTimeout <= 0.0 && !!o^.attributes.creature && !!o^.attributes.creature^.rangedAttack) {
-    const attack = &*o^.attributes.creature^.rangedAttack;
+  if (o^.isDead || !!game^.status) return false;
+  if (o^.rangedAttackTimeout <= 0.0 && !!o^.getRangedAttack()) {
+    const attack = *o^.getRangedAttack();
     direction += (get_random_d() - 0.5) * attack^.inaccuracy;
     mutable origin = o^.pos;
-    if (const pos = o^.getRangedWeaponPosition(null))
+    if (const pos = o^.getRangedWeaponPosition(direction))
       origin = pos^.pos2;
     game^.spawnProjectile(o^.id, origin, from_polar(direction, attack^.velocity),
         attack^.glyph.randomizeColor(attack^.colorVariance), attack^.size, attack^.effect.copy(), 10000,

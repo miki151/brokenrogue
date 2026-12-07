@@ -81,9 +81,14 @@ void attackHand(GameLevelUI* ui, UIContext context, int hand, double direction) 
   if (hand != 0) return;
   const data = *context.data^.cast_to<GameLevelUIData>();
   const player = data^.game^.getPlayer();
-  if (player^.addMeleeAttack(direction, hand))
-    data^.timeSpentCallback^.invoke(player^.attributes.creature^.speed * 0.7 / ui^.timeFlow,
-        as_int(1010 * player^.ongoingAttack^.attack.duration * 0.7 / ui^.timeFlow));
+  if (data^.game^.attackPlayer(direction, hand)) {
+    if (player^.ongoingAttack)
+      data^.timeSpentCallback^.invoke(player^.attributes.creature^.speed * 0.7 / ui^.timeFlow,
+          as_int(1010 * player^.ongoingAttack^.attack.duration * 0.7 / ui^.timeFlow));
+    else
+      // main advances game time by real elapsed time / flow.
+      data^.timeSpentCallback^.invoke(ui^.timeFlow, as_int(1000 * 0.3 * ui^.timeFlow));
+  }
 }
 
 export bool onKeyEvent(GameLevelUI* ui, UIContext context, rectangle*, key_event* event) {
@@ -140,8 +145,7 @@ export struct GameLevelUIState {
 void shoot(GameLevelUI* ui, UIContext context) {
   const state = context.state^.get_state<GameLevelUIState>();
   const data = *context.data^.cast_to<GameLevelUIData>();
-  discard data^.game^.addRangedAttack(data^.game^.getPlayer(), state^.playerDir);
-  data^.timeSpentCallback^.invoke(ui^.timeFlow, 30);
+  ui^.attackHand(context, 0, state^.playerDir);
 }
 
 bool onMouseEventMouse2(GameLevelUI* ui, UIContext context, rectangle*, mouse_event* event) {
