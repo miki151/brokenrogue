@@ -17,6 +17,7 @@ export struct EquippedWeapon {
   string definitionId;
   string name;
   WeaponDefinition definition;
+  Glyph glyph;
   MeleeWeaponOrigin? currentOrigin = null;
 };
 export EquippedWeapon copy(EquippedWeapon*) = default;

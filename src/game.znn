@@ -105,7 +105,7 @@ export bool canSee(Game* game, GameObject mutable* obj, vec2 position) {
 
 export EquippedWeapon makeEquippedWeapon(hash_map<string, GameObjectAttributes>* mapping, string id) {
   const attr = mapping^.get(&id);
-  return EquippedWeapon(id, attr^.name, attr^.weapon^.copy(), null);
+  return EquippedWeapon(id, attr^.name, attr^.weapon^.copy(), attr^.glyph^.copy(), null);
 }
 
 export void initializeEquipment(GameObject mutable* object, hash_map<string, GameObjectAttributes>* mapping) {
@@ -129,10 +129,9 @@ export void!string validateEquipmentMapping(hash_map<string, GameObjectAttribute
       if (!attr^.glyph || !!attr^.box || !!attr^.creature || !!attr^.entryEffect || !!attr^.deathEffect ||
           !!attr^.maxLifeTime || attr^.blocksVision || attr^.isStairs || !!attr^.pendulum)
         return "Weapon {entry.key()^} must be a nonblocking item with a glyph";
-      if (!weapon^.attacks.empty() == !!weapon^.rangedAttack)
-        return "Weapon {entry.key()^} must have melee attacks or a ranged attack, exclusively";
-      if (weapon^.attacks.size() > 2)
-        return "Weapon {entry.key()^} may have at most two melee attacks";
+      const modeCount = weapon^.attacks.size() + (!!weapon^.rangedAttack ? 1 : 0);
+      if (modeCount < 1 || modeCount > 2)
+        return "Weapon {entry.key()^} must have one or two attack modes";
       for (attack : weapon^.attacks) {
         if (!(attack^.duration > 0.0) || !(attack^.length > 0.0) || !(attack^.reach >= 0.0))
           return "Invalid attack dimensions or duration for {entry.key()^}";
@@ -144,6 +143,10 @@ export void!string validateEquipmentMapping(hash_map<string, GameObjectAttribute
             !(attack^.inaccuracy >= 0.0) || !attack^.weaponGlyph)
           return "Invalid ranged attack for {entry.key()^}";
         if (!(attack^.weaponGlyph^.length >= 0.0)) return "Invalid ranged weapon length";
+        if (attack^.maxRange)
+          if (!(*attack^.maxRange > 0.0)) return "Invalid ranged attack range";
+        if (attack^.throwWeapon && (weapon^.attacks.empty() || !attack^.maxRange || !!attack^.extraTimeout))
+          return "Thrown weapons require a melee pose, a finite range and no burst";
         if (attack^.extraTimeout)
           if (attack^.extraTimeout^.count <= 0 || !(attack^.extraTimeout^.timeout > 0.0)) return "Invalid ranged burst timeout";
       }
@@ -151,7 +154,7 @@ export void!string validateEquipmentMapping(hash_map<string, GameObjectAttribute
     if (attr^.creature) {
       const creature = &*attr^.creature;
       for (attack : creature^.meleeAttack)
-        if (!attack^.hasValidHitPoints()) return "Invalid innate melee hit points for {entry.key()^}: expected a nonempty list in [0, 1]";
+        if (!attack^.attack.hasValidHitPoints()) return "Invalid innate melee hit points for {entry.key()^}: expected a nonempty list in [0, 1]";
       for (id : creature^.startingRightWeapon) {
         const definition = mapping^.get_maybe(&*id);
         if (!definition || !definition^^.weapon) return "Missing weapon definition: {*id}";
@@ -175,6 +178,11 @@ export void!string validateEquipmentReload(Game* game, hash_map<string, GameObje
           const attr = mapping^.get_maybe(&weapon^^.definitionId);
           if (!attr || !attr^^.weapon) return "Missing equipped weapon: {weapon^^.definitionId}";
         }
+      if (!!object^^.projectile && !!object^^.projectile^.thrownWeapon) {
+        const id = &object^^.projectile^.thrownWeapon^.definitionId;
+        const attr = mapping^.get_maybe(id);
+        if (!attr || !attr^^.weapon) return "Missing thrown weapon: {*id}";
+      }
       if (!!object^^.attributes.weapon && !!object^^.attributesId) {
         const attr = mapping^.get_maybe(&*object^^.attributesId);
         if (!attr || !attr^^.weapon) return "Missing dropped weapon: {*object^^.attributesId}";
@@ -254,6 +262,17 @@ export string getEquipmentMessage(Game mutable* game) {
 }
 
 void appendWeaponDrops(Game mutable* game, GameObject mutable* object, vector<GameObject> mutable* toAdd) {
+  if (!!object^.projectile && !!object^.projectile^.thrownWeapon) {
+    const weapon = &*object^.projectile^.thrownWeapon;
+    mutable dropped = GameObject(game^.gameObjectIdCounter, object^.pos,
+        game^.objectFactory^.get(&weapon^.definitionId)^.copy(), weapon^.definitionId);
+    ++game^.gameObjectIdCounter;
+    dropped.groundWeaponOrigin = weapon^.currentOrigin;
+    dropped.landedFromProjectile = object^.id;
+    dropped.lastWalkDirection = object^.lastWalkDirection;
+    toAdd^.push_back(move(dropped));
+    object^.projectile^.thrownWeapon = null;
+  }
   for (hand : range(0, 2))
     if (const weapon = object^.getEquippedWeapon(hand)) {
       mutable dropped = GameObject(game^.gameObjectIdCounter, object^.pos,
@@ -310,6 +329,7 @@ export void reloadObjectAttributes(Game mutable* game, hash_map<string, GameObje
           const attr = mapping^.get(&weapon^^.definitionId);
           weapon^^.name = attr^.name;
           weapon^^.definition = attr^.weapon^.copy();
+          weapon^^.glyph = attr^.glyph^.copy();
         }
     }
 }
@@ -383,13 +403,62 @@ void updateOngoingAttacks(Game mutable* g, double timeDiff) {
   }
 }
 
+// Sweep the projectile's leading contact sphere; choose the earliest impact.
+// This also checks the release segment so a long spear cannot launch through a wall.
+void advanceThrownWeapon(Game mutable* g, GameObject mutable* object, vec2d delta) {
+  const a = delta.x * delta.x + delta.y * delta.y;
+  if (a <= 0.0) return;
+  mutable first = 2.0;
+  mutable GameObject mutable*? hit = null;
+  for (candidate : *g^.getObjects()) {
+    const target = candidate^.get();
+    if (target == object || target^.id == object^.projectile^.attacker ||
+        !!target^.projectile || !!target^.pendulum || !target^.attributes.box) continue;
+    const offset = object^.pos - target^.pos;
+    const radius = (object^.attributes.box^.size + target^.attributes.box^.size) / 2;
+    const b = offset.x * delta.x + offset.y * delta.y;
+    const c = offset.x * offset.x + offset.y * offset.y - radius * radius;
+    const discriminant = b * b - a * c;
+    if (discriminant < 0.0) continue;
+    const t = c <= 0.0 ? 0.0 : (-b - sqrt(discriminant)) / a;
+    if (t >= 0.0 && t <= 1.0 && t < first) {
+      first = t;
+      hit = target;
+    }
+  }
+  if (hit) {
+    object^.pos += delta * max(0.0, first - 0.0001 / sqrt(a));
+    object^.isDead = true;
+    if (hit^^.attributes.creature) object^.projectile^.effect.apply(*hit, g);
+    g^.getLevel()^.animations.push_back(LevelAnimation(
+        LevelAnimationType::explosion(ExplosionAnimation(object^.id, ExplosionType::PROJECTILE)),
+        object^.pos, current_time_milli()));
+  } else object^.pos += delta;
+}
+
 void updateProjectiles(Game mutable* g, double timeDiff) {
   const curTime = current_time_milli();
   for (it : *g^.getObjects()) {
     const object = it^.get();
-    if (object^.projectile) {
+    if (!!object^.projectile && !object^.isDead) {
       const prevPos = object^.pos;
-      if (const targetIndex = object^.advance(g, object^.projectile^.dir * timeDiff)) {
+      mutable delta = object^.projectile^.dir * timeDiff;
+      if (const remaining = object^.projectile^.remainingRange) {
+        const distance = delta.length_d();
+        if (distance > *remaining && distance > 0.0) delta *= *remaining / distance;
+        object^.projectile^.remainingRange = max(0.0, *remaining - delta.length_d());
+      }
+      if (object^.projectile^.thrownWeapon) {
+        g^.advanceThrownWeapon(object, delta);
+        if (object^.projectile^.remainingRange == 0.0 && !object^.isDead) {
+          object^.isDead = true;
+          g^.getLevel()^.animations.push_back(LevelAnimation(
+              LevelAnimationType::explosion(ExplosionAnimation(object^.id, ExplosionType::PROJECTILE)),
+              object^.pos, curTime));
+        }
+        continue;
+      }
+      if (const targetIndex = object^.advance(g, delta)) {
         object^.isDead = true;
         const target = (*g^.getObjects())[*targetIndex].get();
         if (target^.attributes.creature)
@@ -400,6 +469,7 @@ void updateProjectiles(Game mutable* g, double timeDiff) {
               prevPos,
               curTime));
       }
+      if (object^.projectile^.remainingRange == 0.0) object^.isDead = true;
     }
   }
 }
@@ -557,40 +627,56 @@ export void addBuff(Game mutable* game, GameObject mutable* object, Buff buff) {
 export bool attackPlayer(Game mutable* game, double direction, int hand, int mode) {
   if (!!game^.status || hand != 0 || mode < 0 || mode > 1) return false;
   const player = game^.getPlayer();
-  if (player^.isDead || !!player^.ongoingAttack) return false;
+  if (player^.isDead || !!player^.ongoingAttack || player^.rangedAttackTimeout > 0.0) return false;
   const weapon = player^.getEquippedWeapon(hand);
   if (!weapon) return false;
-  if (!weapon^^.definition.attacks.empty()) return player^.addMeleeAttack(direction, hand, mode);
-  if (mode != 0) return false;
+  if (mode < weapon^^.definition.attacks.size()) return player^.addMeleeAttack(direction, hand, mode);
+  if (mode != weapon^^.definition.attacks.size() || !weapon^^.definition.rangedAttack) return false;
   player^.lastWalkDirection = direction;
-  return game^.addRangedAttack(player, direction);
+  return game^.fireRangedAttack(player, direction, hand, &*weapon^^.definition.rangedAttack);
 }
 
 export bool attackPlayer(Game mutable* game, double direction, int hand) {
   return game^.attackPlayer(direction, hand, 0);
 }
 
-export bool addRangedAttack(Game mutable* game, GameObject mutable* o, mutable double direction) {
-  if (o^.isDead || !!game^.status) return false;
-  if (o^.rangedAttackTimeout <= 0.0 && !!o^.getRangedAttack()) {
-    const attack = *o^.getRangedAttack();
-    direction += (get_random_d() - 0.5) * attack^.inaccuracy;
-    mutable origin = o^.pos;
-    if (const pos = o^.getRangedWeaponPosition(direction))
-      origin = pos^.pos2;
-    game^.spawnProjectile(o^.id, origin, from_polar(direction, attack^.velocity),
-        attack^.glyph.randomizeColor(attack^.colorVariance), attack^.size, attack^.effect.copy(), 10000,
-        ExplosionType::PROJECTILE);
-    o^.rangedAttackTimeout = attack^.timeout;
-    if (attack^.extraTimeout) {
-      ++o^.rangedAttackProjectileCount;
-      if (o^.rangedAttackProjectileCount >= attack^.extraTimeout^.count) {
-        o^.rangedAttackTimeout = attack^.extraTimeout^.timeout;
-        o^.rangedAttackProjectileCount = 0;
-      }
-    }
-    return true;
+export bool fireRangedAttack(Game mutable* game, GameObject mutable* o, mutable double direction, int source, RangedAttack* selected) {
+  if (o^.isDead || !!game^.status || o^.rangedAttackTimeout > 0.0) return false;
+  // Copy before moving the equipped weapon into the projectile.
+  const attack = selected^.copy();
+  if (attack.throwWeapon && (o != game^.getPlayer() || source != 0 || !o^.rightWeapon || !!o^.ongoingAttack)) return false;
+  direction += (get_random_d() - 0.5) * attack.inaccuracy;
+  mutable origin = o^.pos;
+  if (attack.throwWeapon) {
+    for (pose : o^.getMeleeWeaponPosition(direction))
+      if (pose^.source == source) origin = pose^.pos2;
+  } else if (const pose = o^.getRangedWeaponPosition(direction)) origin = pose^.pos2;
+  game^.spawnProjectile(o^.id, attack.throwWeapon ? o^.pos : origin, from_polar(direction, attack.velocity),
+      attack.glyph.randomizeColor(attack.colorVariance), attack.size, attack.effect.copy(), 10000,
+      ExplosionType::PROJECTILE);
+  const projectile = game^.getObjects()^.back()^.get();
+  projectile^.projectile^.remainingRange = attack.maxRange;
+  projectile^.lastWalkDirection = direction;
+  o^.rangedAttackTimeout = attack.timeout;
+  if (attack.throwWeapon) {
+    projectile^.projectile^.thrownWeapon = o^.rightWeapon^.copy();
+    o^.rightWeapon = null;
+    o^.lastAttackIndex = null;
+    game^.advanceThrownWeapon(projectile, origin - o^.pos);
   }
+  if (attack.extraTimeout) {
+    ++o^.rangedAttackProjectileCount;
+    if (o^.rangedAttackProjectileCount >= attack.extraTimeout^.count) {
+      o^.rangedAttackTimeout = attack.extraTimeout^.timeout;
+      o^.rangedAttackProjectileCount = 0;
+    }
+  }
+  return true;
+}
+
+export bool addRangedAttack(Game mutable* game, GameObject mutable* o, double direction) {
+  if (const attack = o^.getRangedAttack())
+    return game^.fireRangedAttack(o, direction, o^.getRangedSource(), *attack);
   return false;
 }
 
@@ -609,7 +695,7 @@ export void spawnProjectile(Game mutable *g, int? attackerId, vec2d origin, vec2
       null
   ).box());
   ++g^.gameObjectIdCounter;
-  g^.getObjects()^.back()^^.projectile = Projectile(dir, move(effect), attackerId, explosionType);
+  g^.getObjects()^.back()^^.projectile = Projectile(dir, move(effect), attackerId, explosionType, null, null);
 }
 
 export GameObject* getPlayer(Game* g) {

@@ -7,7 +7,7 @@ export struct Creature {
   double speed;
   vector<string> startingRightWeapon = vector<string>();
   string? startingLeftWeapon = null;
-  vector<MeleeAttack> meleeAttack = vector<MeleeAttack>();
+  vector<InnateMeleeAttack> meleeAttack = vector<InnateMeleeAttack>();
   RangedAttack? rangedAttack = null;
   AI ai;
   string? corpseId = "corpse";

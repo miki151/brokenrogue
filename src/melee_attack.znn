@@ -13,7 +13,6 @@ export enum MeleeWeaponOrigin {
 };
 
 export struct MeleeAttack {
-  Glyph glyph;
   vec2d glyphOffset;
   MeleeWeaponOrigin origin;
   double reach;
@@ -37,3 +36,11 @@ export bool hasValidHitPoints(MeleeAttack* attack) {
     if (!(*point >= 0.0 && *point <= 1.0)) return false;
   return true;
 }
+
+// Innate attacks have an appearance of their own; equipped attacks use the item glyph.
+export struct InnateMeleeAttack {
+  Glyph glyph;
+  MeleeAttack attack;
+};
+export InnateMeleeAttack copy(InnateMeleeAttack*) = default;
+export bool round_brackets(pretty_dummy_struct<InnateMeleeAttack>) { return true; }

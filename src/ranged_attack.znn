@@ -29,6 +29,8 @@ export struct RangedAttack {
   double inaccuracy;
   RangedAttackExtraTimeout? extraTimeout;
   int colorVariance;
+  bool throwWeapon = false;
+  double? maxRange = null;
 };
 
 export bool round_brackets(pretty_dummy_struct<RangedAttack>) {

@@ -9,6 +9,8 @@ export struct Projectile {
   ObjectEffect effect;
   int? attacker;
   ExplosionType? explosionType = ExplosionType::PROJECTILE;
+  EquippedWeapon? thrownWeapon = null;
+  double? remainingRange = null;
 };
 
 
