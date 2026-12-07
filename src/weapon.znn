@@ -7,7 +7,7 @@ export enum WeaponHand { RIGHT, LEFT };
 
 export struct WeaponDefinition {
   string visual;
-  MeleeAttack? attack = null;
+  vector<MeleeAttack> attacks = vector<MeleeAttack>();
   RangedAttack? rangedAttack = null;
 };
 export WeaponDefinition copy(WeaponDefinition*) = default;

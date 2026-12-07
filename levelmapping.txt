@@ -20,37 +20,37 @@
       name = "Goblin sword"
       glyph = ")" 255 100 100 0.7 ITEM
       canRemember = true
-      weapon = (visual = "sword" attack = (")" 255 100 100 0.7 EFFECT, 0.15 0, RIGHT, 0.6, 0.5, 1.2, wound 1.5))
+      weapon = (visual = "sword" attacks = { (")" 255 100 100 0.7 EFFECT, 0.15 0, RIGHT, 0.6, 0.5, 1.2, wound 1.0, {1.0}) (")" 255 100 100 0.7 EFFECT, 0.15 0, RIGHT_SWING, 0.3, 0.5, 1.2, wound 0.7, {1.0 0.8 0.6 0.4 0.2}) })
   )
   "fencer_sword" (
       name = "Fencer's sword"
       glyph = "(" 255 100 100 0.7 ITEM
       canRemember = true
-      weapon = (visual = "sword" attack = ("(" 255 100 100 0.7 EFFECT, 0.15 0.0, LEFT, 0.6, 0.5, 1.8, wound 0.8))
+      weapon = (visual = "sword" attacks = { ("(" 255 100 100 0.7 EFFECT, 0.15 0.0, LEFT, 0.6, 0.5, 1.8, wound 0.8, {1.0}) ("(" 255 100 100 0.7 EFFECT, 0.15 0.0, LEFT_SWING, 0.3, 0.5, 1.8, wound 0.5, {1.0 0.8 0.6 0.4 0.2}) })
   )
   "spear" (
       name = "Spear"
       glyph = "pike" 255 100 100 1.2 ITEM
       canRemember = true
-      weapon = (visual = "spear" attack = ("pike" 255 100 100 1.2 EFFECT, 0.5 0.0, LEFT, 0.6, 1.1, 3.0, wound 4.8))
+      weapon = (visual = "spear" attacks = { ("pike" 255 100 100 1.2 EFFECT, 0.5 0.0, LEFT, 0.6, 1.1, 3.0, wound 4.8) })
   )
   "battle_axe" (
       name = "Battle axe"
       glyph = "battleaxe" 50 50 180 2 ITEM
       canRemember = true
-      weapon = (visual = "axe" attack = ("battleaxe" 50 50 180 2 EFFECT, 0.33 0, RIGHT_SWING, 0.0, 1.2, 2.5, wound 3.5))
+      weapon = (visual = "axe" attacks = { ("battleaxe" 50 50 180 2 EFFECT, 0.33 0, RIGHT_SWING, 0.0, 1.2, 2.5, wound 3.5, {1.0 0.8}) })
   )
   "chief_sword" (
       name = "Chief's sword"
       glyph = "(" 255 100 100 0.7 ITEM
       canRemember = true
-      weapon = (visual = "sword" attack = ("(" 255 100 100 0.7 EFFECT, 0.15 0.0, LEFT, 0.6, 0.5, 1.2, wound 1.0))
+      weapon = (visual = "sword" attacks = { ("(" 255 100 100 0.7 EFFECT, 0.15 0.0, LEFT, 0.6, 0.5, 1.2, wound 1.0, {1.0}) ("(" 255 100 100 0.7 EFFECT, 0.15 0.0, LEFT_SWING, 0.3, 0.5, 1.2, wound 0.7, {1.0 0.8 0.6 0.4 0.2}) })
   )
   "player_sword" (
       name = "Sword"
       glyph = ")" 10 155 155 0.7 ITEM
       canRemember = true
-      weapon = (visual = "sword" attack = (")" 10 155 155 0.7 EFFECT, 0.15 0.0, RIGHT, 0.6, 0.5, 1.2, wound 1.0))
+      weapon = (visual = "sword" attacks = { (")" 10 155 155 0.7 EFFECT, 0.15 0.0, RIGHT, 0.64, 0.5, 1.2, wound 1.0, {1.0}) (")" 10 155 155 0.7 EFFECT, 0.15 0.0, RIGHT_SWING, 0.3, 0.5, 1.2, wound 0.7, {1.0 0.8 0.6 0.4 0.2}) })
   )
 
   "wall" (

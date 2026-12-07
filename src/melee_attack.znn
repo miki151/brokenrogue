@@ -1,5 +1,6 @@
 
 export import "glyph.znn";
+export import "std/vector.znn";
 import "pretty_input.znn";
 export import "object_effect.znn";
 
@@ -19,6 +20,8 @@ export struct MeleeAttack {
   double length;
   double duration;
   ObjectEffect effect;
+  // Fractions along the weapon: 0 = grip, 1 = tip.
+  vector<double> hitPoints = vector<double>(1, 1.0);
 };
 
 export bool round_brackets(pretty_dummy_struct<MeleeAttack>) {
@@ -27,3 +30,10 @@ export bool round_brackets(pretty_dummy_struct<MeleeAttack>) {
 
 export MeleeAttack copy(MeleeAttack*) = default;
 
+
+export bool hasValidHitPoints(MeleeAttack* attack) {
+  if (attack^.hitPoints.empty()) return false;
+  for (point : attack^.hitPoints)
+    if (!(*point >= 0.0 && *point <= 1.0)) return false;
+  return true;
+}

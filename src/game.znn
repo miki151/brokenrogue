@@ -129,12 +129,14 @@ export void!string validateEquipmentMapping(hash_map<string, GameObjectAttribute
       if (!attr^.glyph || !!attr^.box || !!attr^.creature || !!attr^.entryEffect || !!attr^.deathEffect ||
           !!attr^.maxLifeTime || attr^.blocksVision || attr^.isStairs || !!attr^.pendulum)
         return "Weapon {entry.key()^} must be a nonblocking item with a glyph";
-      if (!!weapon^.attack == !!weapon^.rangedAttack)
-        return "Weapon {entry.key()^} must have exactly one attack";
-      if (weapon^.attack) {
-        const attack = &*weapon^.attack;
+      if (!weapon^.attacks.empty() == !!weapon^.rangedAttack)
+        return "Weapon {entry.key()^} must have melee attacks or a ranged attack, exclusively";
+      if (weapon^.attacks.size() > 2)
+        return "Weapon {entry.key()^} may have at most two melee attacks";
+      for (attack : weapon^.attacks) {
         if (!(attack^.duration > 0.0) || !(attack^.length > 0.0) || !(attack^.reach >= 0.0))
           return "Invalid attack dimensions or duration for {entry.key()^}";
+        if (!attack^.hasValidHitPoints()) return "Invalid melee hit points for {entry.key()^}: expected a nonempty list in [0, 1]";
       }
       if (weapon^.rangedAttack) {
         const attack = &*weapon^.rangedAttack;
@@ -148,6 +150,8 @@ export void!string validateEquipmentMapping(hash_map<string, GameObjectAttribute
     }
     if (attr^.creature) {
       const creature = &*attr^.creature;
+      for (attack : creature^.meleeAttack)
+        if (!attack^.hasValidHitPoints()) return "Invalid innate melee hit points for {entry.key()^}: expected a nonempty list in [0, 1]";
       for (id : creature^.startingRightWeapon) {
         const definition = mapping^.get_maybe(&*id);
         if (!definition || !definition^^.weapon) return "Missing weapon definition: {*id}";
@@ -358,11 +362,12 @@ void updateOngoingAttacks(Game mutable* g, double timeDiff) {
       object^.rangedAttackTimeout = max(0.0, object^.rangedAttackTimeout - timeDiff);
     if (object^.ongoingAttack) {
       object^.ongoingAttack^.remainingTime -= timeDiff;
+      const pose = object^.getActiveMeleePosition();
       for (it2 : *g^.getObjects())
         if (!object^.ongoingAttack^.woundedObjects.contains(&it2^^.id)) {
           const object2 = it2^.get();
           if (object2 != object && !!object2^.attributes.creature &&
-              object2^.isPenetrated(object^.getActiveMeleePosition().pos2)) {
+              object2^.isHitByMelee(&object^.ongoingAttack^.attack, &pose)) {
             object^.ongoingAttack^.woundedObjects.insert(object2^.id);
             object^.ongoingAttack^.attack.effect.apply(object2, g);
             if (!!object2^.attributes.hitEffect)
@@ -549,15 +554,20 @@ export void addBuff(Game mutable* game, GameObject mutable* object, Buff buff) {
   object^.buffs.push_back(BuffInfo(move(buff), duration));
 }
 
-export bool attackPlayer(Game mutable* game, double direction, int hand) {
-  if (!!game^.status || hand != 0) return false;
+export bool attackPlayer(Game mutable* game, double direction, int hand, int mode) {
+  if (!!game^.status || hand != 0 || mode < 0 || mode > 1) return false;
   const player = game^.getPlayer();
   if (player^.isDead || !!player^.ongoingAttack) return false;
   const weapon = player^.getEquippedWeapon(hand);
   if (!weapon) return false;
-  if (weapon^^.definition.attack) return player^.addMeleeAttack(direction, hand);
+  if (!weapon^^.definition.attacks.empty()) return player^.addMeleeAttack(direction, hand, mode);
+  if (mode != 0) return false;
   player^.lastWalkDirection = direction;
   return game^.addRangedAttack(player, direction);
+}
+
+export bool attackPlayer(Game mutable* game, double direction, int hand) {
+  return game^.attackPlayer(direction, hand, 0);
 }
 
 export bool addRangedAttack(Game mutable* game, GameObject mutable* o, mutable double direction) {
